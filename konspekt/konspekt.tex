@@ -1,0 +1,108 @@
+\documentclass{article}
+\usepackage[margin=3cm]{geometry}
+\usepackage[polish]{babel}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{svg}
+\usepackage{float}
+
+\title{Konspekt projektu \textbf{Automatyczna analiza rytmu utworu muzycznego} \\ w ramach przedmiotu Techniki Multimedialne}
+\author{Jan Machowski}
+\date{sem. 2026Z}
+
+\begin{document}
+
+\maketitle
+
+\tableofcontents
+
+\section{Cel projektu}
+Celem projektu jest stworzenie programu przeprowadzającego automatyczną analizę rytmu podanego utworu muzycznego. Aplikacja ma spełniać następujące założenia:
+\begin{enumerate}
+    \item Aplikacja przyjmuje plik dźwiękowy (mp3, wav) jako wejście, sprawdzając jego integralność;
+    \item Aplikacja przeprowadza analizę danych pliku w celu identyfikacji rytmu;
+    \item Aplikacja wyświetla podstawowe informacje o rytmie, wizualizuje rytm poprzez migającą kontrolkę świecącą podczas puszczania pliku oraz grafikę rodzaju nuty w danej chwili;
+    \item Aplikacja umożliwia zapisanie rytmu w pliku dźwiękowym, gdzie rytm wybijany jest domyślnym dźwiękiem.
+\end{enumerate}
+
+Plik dźwiękowy, który zostanie podany aplikacji na wejściu, ma posiadać melodię jednego instrumentu spośród wybranych:
+\begin{itemize}
+    \item perkusja;
+    \item trąbka;
+    \item gitara.
+\end{itemize}
+
+\section{Wstęp teoretyczny}
+\subsection{Aspekty muzyczne}
+\textbf{Rytm} jest aspektem muzyki ustalającym kolejność poszczególnych nut (dźwięków) i pauz w czasie. Definiuje zarówno następstwo, czas trwania i wzajemne oddziaływanie na siebie dźwięków.
+
+W zachodniej notacji muzycznej, podstawową metodą rozpoznawania rytmu jest graficzny zapis nuty, w który wchodzą m.in.:
+\begin{itemize}
+    \item Cała nuta;
+    \item Półnuta;
+    \item Ćwierćnuta;
+    \item Ósemka;
+    \item Szesnastka;
+    \item Trzydziestka-dwójka;
+    \item Sześćdziesiątka-czwórka;
+\end{itemize}
+
+Każda nuta posiada swój odpowiednik pauzowy, odpowiadający tej samej jednostce czasu co związana z nią nuta. Poniżej znajduje się wizualna reprezentacja nut oraz pauz.
+
+\begin{figure}[H]
+    \centering
+    \includesvg[width=0.7\textwidth]{phts/nuty.svg}
+    \caption{Wizualna reprezentacja nut (górna pięciolinia) oraz odpowiadających im pauz (dolna pięciolinia), w kolejności przedstawionej w powyższej liście.}
+\end{figure}
+
+Poza podstawowymi własnościami rytmicznymi istnieją \emph{przedłużenia nut}:
+\begin{enumerate}
+    \item \textbf{kropka} - przedłużenie nuty o połowę długości tej nuty;
+    \item \textbf{Ligatura} - połączenie nut tej samej wysokości, oznaczające przedłużenie jednej nuty o wartość drugiej (w przeciwieństwie do zagrania dwóch nut);
+    \item \textbf{Fermata} - przedłużenie o czas nieokreślony, zależny od interpretacji wykonawcy.
+\end{enumerate}
+
+Istotnym aspektem utworów, silnie powiązanym z rytmem, jest \textbf{metrum}. Formalnie, metrum określa liczbę poszczególnych rodzajów nut / pauz występujących w jednym takcie utworu. Taktem, z kolei, określa się najmniejszym odcinkiem tekstu muzycznego - kawałkiem utworu. 
+
+W ramach projektu, skupimy się na utworach które można określić metrum \emph{prostym} - czyli niezmienną dla utworu jednostką, oznaczoną na początku zapisu muzycznego.
+
+Nie istnieje dokładne, naukowe określenie rytmu lub metrum poza powyższymi znakami. Na szczęście, pojęcie rytmu jest silnie związane z innym kluczowym elementem muzyki - \textbf{tempem}. Tempo definiuje się jako \emph{szybkość wykonania utworu} - jest to element, który można określić dokładną miarą uderzeń na minutę - \textbf{BPM} (beats per minute). 
+
+Zmienność tempa utworu jest indywidualne dla każdego utworu. W wielu popularnych gatunkach muzyki, tempo często jest stałe dla całej piosenki - na przykład w gatunkach pop, rock czy hip-hop. Natomiast, nie jest to żelazna zasada - zmienne tempo piosenki jest narzędziem wpływającym na ekspresję artystyczną, i występuje w praktycznie każdym gatunku muzycznym. 
+
+\subsection{Aspekty fizyczne}
+\textbf{Dźwięk} jest falą mechaniczną rozchodzącą się w środowisku sprężystym. Jak każda fala, dźwięk możemy określić trzema podstawowymi miarami:
+\begin{enumerate}
+    \item \emph{Częstotliwość} - liczba powtórzeń pełnego cyklu fali w określonej jednostce czasu (standardowo - sekundzie). Częstotliwość definiuje wysokość słyszanego dźwięku;
+    \item \emph{Amplituda} - maksymalne odchylenie fali w jednym cyklu. Jest to miara, której kwadrat jest wprost proporcjonalny z natężeniem, czyli głośnością dźwięku; 
+    \item \emph{Barwa dźwięku}
+\end{enumerate}
+
+\textbf{Dźwiękiem słyszalnym} określa się dźwięki o parametrach podzbiór dźwięków
+
+
+\subsection{Kluczowe aspekty automatycznej analizy rytmu}
+
+
+\section{Implementacja techniczna}
+
+\subsection{Główne założenia}
+Główne założenia projektu przedstawiają się następująco:
+\begin{enumerate}
+    \item \emph{Python} - główny język programowania;
+\end{enumerate}
+
+\subsection{Planowane wykorzystanie istniejących bibliotek}
+Poniżej znajduje się spis bibliotek, które będą wykorzytane w ramach implementacji projektu.
+
+\subsubsection{pygame}
+W celu stworzenia interfejsu użytkownika, na którym oparte będzie wizualizowanie rytmu muzycznego i jego analizy, zostanie wykorzystana biblioteka \emph{pygame}. Wybór tej biblioteki oparty jest na 
+
+\subsection{Planowane aspekty własnego programowania}
+
+\section{Testy funkcjonalne}
+Planowane testy aplikacji polegają na ręcznym sprawdzeniu oraz udokumentowaniu działania końcowej aplikacji. Pojedynczy test zakłada wykorzystanie istniejącego lub autorskiego pliku dźwiękowego o znanym rytmie, wygenerowanie rytmu za pomocą aplikacji oraz porównanie wyniku z oryginałem. 
+
+Testy zostaną przeprowadzone 
+
+\end{document}

@@ -82,7 +82,23 @@ Zmienność tempa utworu jest indywidualne dla każdego utworu. W wielu popularn
 \subsection{Kluczowe aspekty automatycznej analizy rytmu}
 
 \subsubsection{Uderzenie - onset}
-Najbardziej kluczowym aspektem analizy tempa w ścieżce dźwiękowej jest deterministyczne wyznaczenie kiedy występują \emph{uderzenia} muzyczne. \textbf{Onset} 
+Najbardziej kluczowym aspektem analizy tempa w ścieżce dźwiękowej jest deterministyczne wyznaczenie kiedy występują \emph{uderzenia} muzyczne - \textbf{onset}, czyli momenty w których rozpoczynają się dźwięki nut. 
+
+\subsubsection{Krótkoczasowa Transformata Fouriera}
+
+Dyskretna Transformata Fouriera jest przydatna do analizy częstotliwościowej pełnego sygnału. Niestety, w przypadku detekcji rytmu i poszczególnych uderzeń nie jest ona najlepszym narzędziem właśnie przez analizę pełnego sygnału - załóżmy dwie próbki dźwiękowe, $A$ i $B$, gdzie $B = A + 30s_{cisza}$. Dla obu próbek, DTF da takie same widmo częstotliwościowe, mimo dodatkowej przerwy która zmniejsza nasze tempo i wydłuża próbkę. 
+
+Odpowiednim narzędziem do analizy uderzeń okazuje się \textbf{Krótkoczsaowa Transformata Fouriera - STFT}. Jest to wariant, w którym sygnał dźwiękowy jest podzielony na \emph{okna czasowe}, na których następnie wykonywana jest transformata. Ten aspekt pozwala nam wydobyć poszczególne częstotliwości, a więc barwy dźwięków, w krótkich odstępach czasowych, co obrazuje jakich dźwięków należy się spodziewać.
+
+\subsubsection{Wyrównanie dźwięków}
+
+Kolejnym krokiem automatyzacji jest \emph{wyrównanie} odpowiednich dźwięków w celu ominięcia utraty cichszych, "nie-atakujących"
+\footnote{Dźwięków występujących po dużym skoku amplitudowym, często pomijanych tradycyjnymi metodami z uwagi na niższą amplitudę.} 
+dźwięków. Do tego wyrównania wykorzystana zostanie kompresja logarytmiczna, z uwagi na logarytmiczną naturę słyszanego przez człowieka dźwięku.
+
+\subsubsection{Wykrywanie uderzeń i determinacja miar}
+
+Wykrywanie poszczególnych uderzeń jest końcowym aspektem, który na podstawie wyrównanych dźwięków wyznacza czasy uderzeń - kluczowy aspekt determinujący rytm. Na jej podstawie, można wykorzystać odwrotną STFT w celu wyznaczenia lokalnego tempa oraz wyznaczyć odpowiednie dźwięki, zwieńczając projekt w przedstawieniu graficznym. 
 
 
 \section{Planowana implementacja techniczna}
@@ -92,21 +108,24 @@ Aplikacja zostanie napisana w języku Python wersji 3.13, z wykorzystaniem bibli
 
 W celach akademickich, moduł detekcji tempa oraz wyznaczania rytmu zostanie napisany własnoręcznie, nie wykorzystując zewnętrznych bibliotek do wspomnianej detekcji. 
 
-Poniżej znajduje się wykaz planowanego wykorzystania bibliotek zewnętrznych:
+Poniżej znajduje się wykaz bibliotek, które będą planowo wykorzystane:
 
 \begin{enumerate}
     \item \emph{pygame}
     
         W celu stworzenia interfejsu użytkownika, na którym oparte będzie wizualizowanie rytmu muzycznego i jego analizy, zostanie wykorzystana biblioteka \emph{pygame}. Wybór tej biblioteki oparty jest na jej dostosowaniu pod szybką zmianę stanu wizualizacji ekranowych, która może wpłynąć na jakość wyświetlania odpowiednich uderzeń piosenki;
+
     \item \emph{numpy}
     
-        Wstępna biblioteka wykorzystana do analizy danych związanych z sygnałami dźwiękowymi. Na podstawie analizy tempowej wyznaczone będą uderzenia, 
+        Biblioteka wykorzystana do analizy danych sygnałów dźwiękowych. Na podstawie analizy uderzeń wykonanej za pomocą tej biblioteki będzie wyznaczone tempo utworu, co przyczyni się do pełnego projektu.
+
+    \item \emph{soundfile}
+    
+        Biblioteka wykorzystana wyłącznie do wczytania danych do formatu \verb|np.array|.
 
 \end{enumerate}
 
 \section{Testy funkcjonalne}
 Planowane testy aplikacji polegają na ręcznym sprawdzeniu oraz udokumentowaniu działania końcowej aplikacji. Pojedynczy test zakłada wykorzystanie istniejącego lub autorskiego pliku dźwiękowego o znanym rytmie, wygenerowanie rytmu za pomocą aplikacji oraz porównanie wyniku z oryginałem. 
-
-Testy zostaną przeprowadzone 
 
 \end{document}

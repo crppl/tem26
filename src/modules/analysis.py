@@ -13,9 +13,15 @@ def analyze(x, sr, target_sr=22050, n_fft=2048, hop=256, n_mels=40, gamma=100.0,
     fps = sr / hop
 
     X = stft(x, n_fft, hop)
+    print(len(X))
     fb, centers = mel_filterbank(sr, n_fft, n_mels)
     env, D = onset_envelope(X, fb, n_fft, fps, gamma)
     low = D[:, centers < 200].mean(axis=1) if np.any(centers < 200) else D[:, 0]
+
+    print(env)
+    print(len(env))
+    print(max(env))
+    print(min(env))
 
     onset_raw, onset_w = pick_peaks(env, fps)
     onset_t = refine_onsets(x, sr, onset_raw)

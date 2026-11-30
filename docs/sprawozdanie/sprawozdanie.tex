@@ -72,6 +72,7 @@ Nie istnieje dokładne, naukowe określenie rytmu lub metrum poza powyższymi zn
 Zmienność tempa utworu jest indywidualne dla każdego utworu. W wielu popularnych gatunkach muzyki, tempo często jest stałe dla całej piosenki - na przykład w gatunkach pop, rock czy hip-hop. Natomiast, nie jest to żelazna zasada - zmienne tempo piosenki jest narzędziem wpływającym na ekspresję artystyczną, i występuje w praktycznie każdym gatunku muzycznym. 
 
 \subsection{Aspekty fizyczne}
+\label{ss:aspekty_fizyczne}
 \textbf{Dźwięk} jest falą mechaniczną rozchodzącą się w środowisku sprężystym. Jak każda fala, dźwięk możemy określić trzema podstawowymi miarami:
 \begin{enumerate}
     \item \emph{Częstotliwość} - liczba powtórzeń pełnego cyklu fali w określonej jednostce czasu (standardowo - sekundzie). Częstotliwość definiuje wysokość słyszanego dźwięku, oraz barwę tego dźwięku (rozpoznawalną jako różne instrumenty w piosence);
@@ -80,6 +81,8 @@ Zmienność tempa utworu jest indywidualne dla każdego utworu. W wielu popularn
 
 \textbf{Dźwiękiem słyszalnym} określa się dźwięki, których częstotliwość znajduje się w zakresie 20Hz - 20 000 Hz. 
 
+Bardzo istotne jest spostrzeżenie związane z częstotliwością dźwięku względem jego barwy - skala częstotliwości dźwięku słyszalnego względem jego barwy jest skalą \emph{logarytmiczną}, nie liniową. Implikacje tego oznaczają, że  
+
 Wspominanym w projekcie aspektem fali mechanicznej jest fakt, że przenosi ze sobą energię. Oczywistym jest, że fala mechaniczna przenosi ze sobą energię, na podstawie której jest w stanie przenosić się w przestrzeni. W ramach projektu, w kodzie naprzemiennie wykorzystywane są słowa "siła" i "energia". Są one użyte do określenia tego samego, lecz innego aspektu procesu - charakterystycznego "odejścia" od standardowego strumienia fali mechanicznej (szumu), czyli uderzenie. 
 
 \subsection{Kluczowe aspekty automatycznej analizy rytmu}
@@ -87,21 +90,33 @@ Wspominanym w projekcie aspektem fali mechanicznej jest fakt, że przenosi ze so
 \subsubsection{Uderzenie - onset}
 Najbardziej kluczowym aspektem analizy tempa w ścieżce dźwiękowej jest deterministyczne wyznaczenie kiedy występują \emph{uderzenia} muzyczne - \textbf{onset}, czyli momenty w których rozpoczynają się dźwięki nut. Główną determinantą onsetu względem szumu jest zwiększona "energia" fali w momencie onsetu - dla naszych aspektów, reprezentowana zwiększoną amplitudą nie wyłącznie w dziedzinie czasu, ale również częstotliwości. 
 
-\subsubsection{Transformata Fouriera}
+\subsubsection{Dyskretna Transformata Fouriera}
 
-Transformata Fouriera to, w najczystszej postaci, przekształcenie rzeczywistej funkcji całkowalnej w funkcję, która określa stopień zespolenia oryginalnej funkcji z funkcją $f_\omega = e^{-i\omega t}$. Jest to operacja niezmiernie istotna z perspektywy analizy sygnałów dźwiękowych - z jej pomocą można odnaleźć częstotliwościowe reprezentacje sygnałów czasowych, dzieląc je na odpowiednie harmoniczne. 
+Transformacja Fouriera to, w najczystszej postaci, przekształcenie rzeczywistej funkcji całkowalnej w funkcję, która określa stopień zespolenia oryginalnej funkcji z funkcją $f_\omega = e^{-i\omega t}$. Jest to operacja niezmiernie istotna z perspektywy analizy sygnałów dźwiękowych - z jej pomocą można odnaleźć częstotliwościowe reprezentacje sygnałów czasowych, dzieląc je na odpowiednie harmoniczne. 
+
+Dyskretną Transformacją Fouriera nazywamy analogiczną funkcję, lecz w przestrzeni wartości dyskretnych - w co wchodzą interesujące nas wartości próbkowane sygnałów. 
 
 \subsubsection{Krótkoczasowa Transformata Fouriera}
 
-Dyskretna Transformata Fouriera jest przydatna do analizy częstotliwościowej pełnego sygnału. Niestety, w przypadku detekcji rytmu i poszczególnych uderzeń nie jest ona najlepszym narzędziem właśnie przez analizę pełnego sygnału - załóżmy dwie próbki dźwiękowe, $A$ i $B$, gdzie $B = A + 30s_{cisza}$. Dla obu próbek, DTF da takie same widmo częstotliwościowe, mimo dodatkowej przerwy która zmniejsza nasze tempo i wydłuża próbkę. 
+Istotnym aspektem Transformacji Fouriera, zarówno "standardowej" jak i dyskretnej, jest fakt iż analiza wykonywana jest na \emph{pełnym sygnale wejściowym}. Niestety, w przypadku detekcji rytmu i poszczególnych uderzeń nie jest ona wystarczającym narzędziem właśnie przez analizę pełnego sygnału, z uwagi na niezgrabność w obszarach \emph{ciszy}. 
 
-Odpowiednim narzędziem do analizy uderzeń okazuje się \textbf{Krótkoczsaowa Transformata Fouriera - STFT}. Jest to wariant, w którym sygnał dźwiękowy jest podzielony na \emph{okna czasowe}, na których następnie wykonywana jest transformata. Ten aspekt pozwala nam wydobyć poszczególne częstotliwości, a więc barwy dźwięków, w krótkich odstępach czasowych, co obrazuje jakich dźwięków należy się spodziewać.
+Załóżmy, że mamy dwie próbki dźwiękowe, $A$ i $B$, gdzie wszystkie parametry muzyczne $A$ oraz $B$ są takie same, poza:
+\begin{itemize}
+    \item metrum w jakim są grane;
+    \item  $B = A + 30s_{cisza}$.
+\end{itemize}
 
-\subsubsection{Wyrównanie dźwięków}
+Dla obu próbek, DTF da \textbf{takie same widmo częstotliwościowe}, mimo różnego tempa oraz dodatkowej przerwy, która prawie kompletnie zmienia nasze tempo i wydłuża próbkę. 
 
-Kolejnym krokiem automatyzacji jest \emph{wyrównanie} odpowiednich dźwięków w celu ominięcia utraty cichszych, "nie-atakujących"
-\footnote{Dźwięków występujących po dużym skoku amplitudowym, często pomijanych tradycyjnymi metodami z uwagi na niższą amplitudę.} 
-dźwięków. Do tego wyrównania wykorzystana zostanie kompresja logarytmiczna, z uwagi na logarytmiczną naturę słyszanego przez człowieka dźwięku.
+Odpowiednim narzędziem do analizy uderzeń okazuje się być \textbf{Krótkoczsaowa Transformacja Fouriera - STFT}. Jest to wariant transformacji, w którym sygnał dźwiękowy jest podzielony na \emph{okna czasowe}, na podstawie których wyzyskiwana jest transformata. Ten aspekt pozwala nam wydobyć poszczególne częstotliwości, a więc barwy dźwięków, w krótkich odstępach czasowych. Wynikiem takiej operacji, zamiast jednej transformaty, jest ciąg transformat odpowiednich dla wszystkich odstępów czasowych, co pozwala na dogłębną analizę i wyodrębnienie dźwięków, których można się spodziewać w poszczególnych kawałkach całego utworu kosztem większego wymagania obliczeniowego\footnote{W dzisiejszych czasach, koszt obliczeniowy STFT nie jest istotną wadą - zazwyczaj jest pomijalny dla większości utworów muzycznych / próbek dźwiękowych poniżej 10 minut}.
+
+
+\subsubsection{Wyrównanie dźwięków - skala mel}
+
+Jak wspomniano w podrozdziale \ref{ss:aspekty_fizyczne}, częstotliwość dźwięku słyszanej nuty definiuje jego \emph{barwę} w nomnklaturze fizycznej. 
+
+Kolejnym krokiem automatyzacji jest \emph{wyrównanie} odpowiednich dźwięków w celu ominięcia utraty cichszych, "nie-atakujących" dźwięków - takich, które
+występują po dużym skoku amplitudowym, często pomijanych tradycyjnymi metodami z uwagi na ich niższą amplitudę. Do tego wyrównania wykorzystana zostanie kompresja logarytmiczna, z uwagi na logarytmiczną naturę słyszanego przez człowieka dźwięku.
 
 \subsubsection{Wykrywanie uderzeń i determinacja miar}
 

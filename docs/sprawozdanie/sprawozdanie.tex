@@ -7,7 +7,7 @@
 \usepackage{float}
 \usepackage{hyperref}
 
-\title{Konspekt projektu \textbf{Automatyczna analiza rytmu utworu muzycznego} \\ w ramach przedmiotu Techniki Multimedialne}
+\title{\Huge\textbf{Automatyczna analiza rytmu utworu muzycznego} \LARGE\\ Sprawozdanie z projektu realizowanego w ramach przedmiotu Techniki Multimedialne}
 \author{Jan Machowski}
 \date{sem. 2026Z}
 
@@ -70,7 +70,7 @@ W ramach projektu, skupimy się na utworach które można określić metrum \emp
 
 Nie istnieje dokładne, naukowe określenie rytmu lub metrum poza powyższymi znakami. Na szczęście, pojęcie rytmu jest silnie związane z innym kluczowym elementem muzyki - \textbf{tempem}. Tempo definiuje się jako \emph{szybkość wykonania utworu} - jest to element, który można określić dokładną miarą uderzeń na minutę - \textbf{BPM} (beats per minute). 
 
-Zmienność tempa utworu jest indywidualne dla każdego utworu. W wielu popularnych gatunkach muzyki, tempo często jest stałe dla całej piosenki - na przykład w gatunkach pop, rock czy hip-hop. Natomiast, nie jest to żelazna zasada - zmienne tempo piosenki jest narzędziem wpływającym na ekspresję artystyczną, i występuje w praktycznie każdym gatunku muzycznym. 
+Zmienność tempa utworu jest indywidualna dla każdego utworu. W wielu popularnych gatunkach muzyki, tempo często jest stałe dla całej piosenki - na przykład w gatunkach pop, rock czy hip-hop. Natomiast, nie jest to żelazna zasada - zmienne tempo piosenki jest narzędziem wpływającym na ekspresję artystyczną, i występuje w praktycznie każdym gatunku muzycznym. 
 
 \subsection{Aspekty fizyczne}
 \label{ss:aspektyFizyczne}
@@ -105,7 +105,7 @@ Załóżmy, że mamy dwie próbki dźwiękowe, $A$ i $B$, gdzie wszystkie parame
 \begin{itemize}
     \item metrum w jakim są grane;
     \item  $B = A + 30s_{cisza}$.
-\end{itemize}
+\end{itemize}1
 
 Dla obu próbek, DTF da \textbf{takie same widmo częstotliwościowe}, mimo różnego tempa oraz dodatkowej przerwy, która prawie kompletnie zmienia nasze tempo i wydłuża próbkę. 
 
@@ -114,7 +114,7 @@ Odpowiednim narzędziem do analizy uderzeń okazuje się być \textbf{Krótkoczs
 
 \subsubsection{Wyrównanie dźwięków - skala mel}
 
-Jak wspomniano w podrozdziale \href{ss:aspektyFizyczne}, częstotliwość dźwięku słyszanej nuty definiuje jego \emph{barwę} w nomnklaturze fizycznej. Istotny jest jednak skala logarytmiczna barw dźwięku - aspekt ten sprawia, iż liniowe widma wysokich częstotliwości (8 - 18kHz) dominują obraz całego widma będąc wyłącznie wysokimi dźwiękami (talerze perkusji, dźwięki "tss", "tat"), a niższe częstotliwości, w tym basy, mają o wiele mniej przedziałów, które determinują różne uderzenia. 
+Jak wspomniano w podrozdziale \ref{ss:aspektyFizyczne}, częstotliwość dźwięku słyszanej nuty definiuje jego \emph{barwę} w nomnklaturze fizycznej. Istotny jest jednak skala logarytmiczna barw dźwięku - aspekt ten sprawia, iż liniowe widma wysokich częstotliwości (8 - 18kHz) dominują obraz całego widma będąc wyłącznie wysokimi dźwiękami (talerze perkusji, dźwięki "tss", "tat"), a niższe częstotliwości, w tym basy, mają o wiele mniej przedziałów, które determinują różne uderzenia. 
 
 Rozwiązaniem tego aspektu jest transformacja skali liniowej częstotliwości w skalę logarytmiczną - barw dźwięku. Najlepszą skalą do tego zadania jest skala \textbf{mel}, określona wzorem O'Shaughnessy'ego:
 
@@ -138,15 +138,37 @@ W ten sposób, częstotliwość dzielona jest na odpowiednią grupę częstotliw
     \caption{Przekształcenie skali mel do skali Herz.}
 \end{figure}
 
-Kolejnym krokiem automatyzacji jest \emph{wyrównanie} odpowiednich dźwięków w celu ominięcia utraty cichszych, "nie-atakujących" dźwięków. Poprzez "ciche" dźwięki ma się na myśle takie, które
-występują po dużym skoku amplitudowym, często pomijanych tradycyjnymi metodami z uwagi na ich niższą amplitudę. Do tego wyrównania wykorzystana zostanie kompresja logarytmiczna, z uwagi na logarytmiczną naturę słyszanego przez człowieka dźwięku.
+Kolejnym krokiem automatyzacji jest \emph{wyrównanie} odpowiednich dźwięków w celu ominięcia utraty cichszych, "nie-atakujących" dźwięków. "Ciche" dźwięki to takie, które występują po dużym skoku amplitudowym, często pomijanych tradycyjnymi metodami z uwagi na ich niższą amplitudę. Do tego wyrównania wykorzystana zostanie kompresja logarytmiczna.
 
 \subsubsection{Wykrywanie uderzeń i determinacja miar}
 
-Wykrywanie poszczególnych uderzeń jest końcowym aspektem, który na podstawie wyrównanych dźwięków wyznacza czasy uderzeń - kluczowy aspekt determinujący rytm. Na jej podstawie, można wykorzystać odwrotną STFT w celu wyznaczenia lokalnego tempa oraz wyznaczyć odpowiednie dźwięki, zwieńczając projekt w przedstawieniu graficznym. 
+Wykrywanie poszczególnych uderzeń jest aspektem, który na podstawie wyrównanych dźwięków determinuje ostateczny rytm utworu muzycznego.
+Sposób wykrycia uderzeń jest prosty - na podstawie różnicy w wartości harmonicznych między ramkami  wyzyskiwana jest znormalizowana średnia wartości zmiany energii na poszczególnych pasmach z wykrytymi harmonicznymi, w poszczególnych ramkach, która jest "granicą" detekcji dźwięku w tym przedziale czasowym. Jeżeli ta granica, a właściwie \emph{obwiednia}, jest większa niż 1\footnote{Wartość empiryczna}, oznacza to że w danej ramce znajduje się uderzenie.
+
+Na tej podstawie, ponownie przeprowadzana jest analiza całego utworu z perspektywy przedziałów czasowych, wybierane są momenty uderzeń, czyli faktyczna detekcja onsetów, oraz przeprowadzane jest klarowanie momentu uderzenia.
+
+\subsubsection{Klarowanie onsetu i analiza końcowa}
+
+W celu dokończenia analizy i pełniejszego zebrania danych dotyczących uderzeń, przedostatnim krokiem procesu jest klarowanie uderzeń. 
+
+W każdym przedziale czasowym z wykrytym uderzeniem, w oknie (-5ms, +30ms) szukany jest podprzedział czasu szerokości 4ms, który ma w sobie największy skok wartości harmonicznych wzgledem poprzedniego. Przesunięcie tego podprzedziału w czasie przedziału pozwala nam deterministycznie określić czas uderzenia względem całego utworu, biorąc pod uwagę kolejność okalającego go przedziału. 
+
+Analiza ta opiera się wyłącznie na przedziałach czasowych, które mają wykryte jakiekolwiek uderzenia. W przypadku wybranego okna, czyli ok 40ms, pozwala to pominąć znaczną liczbę okresów, gdzie nie wykryto uderzenia, jednocześnie wychwytując pojedyncze uderzenia w wysokich prędkościach muzycznych takich jak allegro czy presto.
+
+Końcowa analiza utworu przedstawia się następująco:
+\begin{enumerate}
+    \item \textbf{Tempo} wykrywane jestna podstawie tego, jak często powtarzają się wyraźne uderzenia (a raczej - ich obwiednie) w przedziałach czasowych. Potem, na podstawie stałego wzoru przekształcającego okna na BMP, determinowane jest tempo utworu;
+    \item \textbf{Metrum}  determinowane jest na podstawie najbardziej pasującej liczby uderzeń względem powtórzeń. Innymi słowy - czy następne powtórzenia dzieją się między jedną a drugą wartością. Metrum wybierane jest spośród dówch najbardziej podstawowych - 3 i 4. Metra złożone, takie jak 7/8 czy 5/4 wymagają rozszerzenia programu. 
+\end{enumerate}
 
 
-\section{Planowana implementacja techniczna}
+\section{Implementacja techniczna}
+
+\subsection{Proces przetworzenia utworu}
+
+\Huge
+TODO - tutaj diagram 
+\normalsize
 
 \subsection{Stos technologiczny}
 Aplikacja zostanie napisana w języku Python wersji 3.13, z wykorzystaniem bibliotek wizualizacyjnych oraz dostępnych publicznie aspektów wizualnych, takich jak pliki graficzne przedstawiające nuty. 
@@ -170,7 +192,47 @@ Poniżej znajduje się wykaz bibliotek, które będą planowo wykorzystane:
 
 \end{enumerate}
 
+\subsection{Modularny podział programu}
+\Huge
+TODO - opisz
+\normalsize
+
+Aplikacja składa się z wymienionego poniżej zbioru modułów, odpowiedzialnych za poszczególne aspekty analizy rytmu:
+\begin{enumerate}
+    \item \emph{inout}
+    \item \emph{fourier}
+    \item \emph{onsets}
+    \item \emph{measures}
+    \item \emph{analysis}
+    \item \emph{main}
+    \item \emph{gui}
+\end{enumerate}
+
+\section{Ograniczenia metody}
+
+\subsection{Jednostrumieniowość}
+Z uwagi na analizę zespolonego dźwięku w formacie \emph{wav} w krótkich oknach czasowych, oczywistym jest że podział utworu na poszczególne instrumenty jest zadaniem graniczącycm z niemożliwością. W przypadku podania utworów, które zawierają wiele instrumentów, uderzenia, miary i wizualizacja będzie przedstawiana dla uderzeń \textbf{wszystkich} instrumentów, nie tylko dla jednego z nich lub podzielonego spektrum. 
+
+Ważnym zaznaczenia jest dokładność modelu - w przypadku ścieżek muzycznych, gdzie jeden z instrumentóœ jest charakterystycznie głośniejszy niż reszta wyciszonych, jednak istnieją miejsca gdzie dominują wyłącznie wyciszone instrumenty - wyciszone dźwięki będą wchodziły w analizę.
+
+W celu uzyskania odpowiednich wyników programu należy upewnić się, że podawana ścieżka dźwiękowa posiada wyłącznie jeden instrument.
+
+
+\subsection{Prior percepcyjny tempa}
+
+W wykorzystanej metodzie, tempo określane jest na podstawie klatek czasowych w których występuje obwiednia uderzenia. Jest to metoda podstawowa, która sprawia się najlepiej w przypadku utworów o \emph{stałym} tempie. Podanie utworu o zmiennym tempie jako wejście do programu spowoduje wytworzenie \emph{uśrednionego} tempa na podstawie najlepiej wyróżniających się obwiedni.
+W tym miejscu należy wspomnieć o wykorzystanym usprawnieniu metody wyboru tempa i determionacji wielokrotności tempa.
+
+Załóżmy sytuację, w którym mamy tempo 100 BPM. Patrząc na ramki, może dojść do sytuacji gdzie miara prawdopodobieństwa wystąpienia (autokorelacja) zdecyduje, że tempo 50 BPM jest bardziej prawdopodobne niż 100BPM, o pomijalną wartość. Różnica ta wynika najczęściej ze "zmieszania" różnych dźwięków utworu (werble i stopy), co oznacza małe prawdopodobieństwo wystąpienia tego zjawiska przy pojedynczych instrumentach,
+
+Założenie projektowe wykrycia tempa definiuje, że w przypadku detekcji dwóch temp o wysokiej autokorelacji z utworem, gdzie jedno jest wielokrotnością drugiego, przeprowadzana jest weryfikacja poprawności jednego z nich na podstawie wzmocnienia harmonicznego w poszczególnych klatkach oraz założenia a'priori o wyższym prawdopodobieństwie występowania tempa z przedziału 100 - 130 BPM.
+
+
 \section{Testy funkcjonalne}
 Planowane testy aplikacji polegają na ręcznym sprawdzeniu oraz udokumentowaniu działania końcowej aplikacji. Pojedynczy test zakłada wykorzystanie istniejącego lub autorskiego pliku dźwiękowego o znanym rytmie, wygenerowanie rytmu za pomocą aplikacji oraz porównanie wyniku z oryginałem. 
+
+\Huge
+TODO - opisz dokładniej
+\normalsize
 
 \end{document}

@@ -15,7 +15,6 @@ def onset_envelope(X, fb, n_fft, fps, gamma=100.0, avg_s=0.5):
     """
     mag -> pasma mel -> log1p(gamma*.) -> roznica w czasie -> prostowanie -> srednia po pasmach
         -> odjecie lokalnej sredniej -> normalizacja std.
-    Zwraca: env (M,), D (M, B) - flux per pasmo (przydatny do cech basu).
     """
     mag = np.abs(X) / (n_fft / 4)               # sinusoida o amplitudzie 1 -> ~1
     S = np.log1p(gamma * (mag @ fb.T))           # (M, B)

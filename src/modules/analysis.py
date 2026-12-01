@@ -18,10 +18,10 @@ def analyze(x, sr, target_sr=22050, n_fft=2048, hop=256, n_mels=40, gamma=100.0,
     env, D = onset_envelope(X, fb, n_fft, fps, gamma)
     low = D[:, centers < 200].mean(axis=1) if np.any(centers < 200) else D[:, 0]
 
-    print(env)
-    print(len(env))
-    print(max(env))
-    print(min(env))
+    # print(env)
+    # print(len(env))
+    # print(max(env))
+    # print(min(env))
 
     onset_raw, onset_w = pick_peaks(env, fps)
     onset_t = refine_onsets(x, sr, onset_raw)
@@ -30,6 +30,7 @@ def analyze(x, sr, target_sr=22050, n_fft=2048, hop=256, n_mels=40, gamma=100.0,
     lt_t, lt_bpm = local_tempo(env, fps)
     beat_frames = track_beats(env, fps, bpm)
     beat_t = beat_frames / fps + latency       # ta sama korekta opoznienia co dla onsetow
+    # print(beat_t[:20])
     meter = analyze_meter(beat_frames, env, low, fps, meters)
     feats = rhythm_features(onset_t, onset_w, beat_t) if len(beat_t) > 2 else {}
     res = dict(sr=sr, fps=fps, duration=len(x) / sr, env=env, onsets=onset_t,

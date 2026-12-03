@@ -87,6 +87,7 @@ Bardzo istotne jest spostrzeżenie związane z częstotliwością dźwięku wzgl
 Wspominanym w projekcie aspektem fali mechanicznej jest fakt, że przenosi ze sobą energię. Oczywistym jest, że fala mechaniczna przenosi ze sobą energię, na podstawie której jest w stanie przenosić się w przestrzeni. W ramach projektu, w kodzie naprzemiennie wykorzystywane są słowa "siła" i "energia". Są one użyte do określenia tego samego, lecz innego aspektu procesu - charakterystycznego "odejścia" od standardowego strumienia fali mechanicznej (szumu), czyli uderzenie. 
 
 \subsection{Kluczowe aspekty automatycznej analizy rytmu}
+\label{ss:kluczoweAspekty}
 
 \subsubsection{Uderzenie - onset}
 Najbardziej kluczowym aspektem analizy tempa w ścieżce dźwiękowej jest deterministyczne wyznaczenie kiedy występują \emph{uderzenia} muzyczne - \textbf{onset}, czyli momenty w których rozpoczynają się dźwięki nut. Główną determinantą onsetu względem szumu jest zwiększona "energia" fali w momencie onsetu - dla naszych aspektów, reprezentowana zwiększoną amplitudą nie wyłącznie w dziedzinie czasu, ale również częstotliwości. 
@@ -109,7 +110,7 @@ Załóżmy, że mamy dwie próbki dźwiękowe, $A$ i $B$, gdzie wszystkie parame
 
 Dla obu próbek, DTF da \textbf{takie same widmo częstotliwościowe}, mimo różnego tempa oraz dodatkowej przerwy, która prawie kompletnie zmienia nasze tempo i wydłuża próbkę. 
 
-Odpowiednim narzędziem do analizy uderzeń okazuje się być \textbf{Krótkoczsaowa Transformacja Fouriera - STFT}. Jest to wariant transformacji, w którym sygnał dźwiękowy jest podzielony na \emph{okna czasowe}, na podstawie których wyzyskiwana jest transformata. Ten aspekt pozwala nam wydobyć poszczególne częstotliwości, a więc barwy dźwięków, w krótkich odstępach czasowych. Wynikiem takiej operacji, zamiast jednej transformaty, jest ciąg transformat odpowiednich dla wszystkich odstępów czasowych, co pozwala na dogłębną analizę i wyodrębnienie dźwięków, których można się spodziewać w poszczególnych kawałkach całego utworu kosztem większego wymagania obliczeniowego\footnote{W dzisiejszych czasach, koszt obliczeniowy STFT nie jest istotną wadą - zazwyczaj jest pomijalny dla większości utworów muzycznych / próbek dźwiękowych poniżej 10 minut}.
+Odpowiednim narzędziem do analizy uderzeń okazuje się być \textbf{Krótkoczasowa Transformacja Fouriera - STFT}. Jest to wariant transformacji, w którym sygnał dźwiękowy jest podzielony na \emph{okna czasowe}, na podstawie których wyzyskiwana jest transformata. Ten aspekt pozwala nam wydobyć poszczególne częstotliwości, a więc barwy dźwięków, w krótkich odstępach czasowych. Wynikiem takiej operacji, zamiast jednej transformaty, jest ciąg transformat odpowiednich dla wszystkich odstępów czasowych, co pozwala na dogłębną analizę i wyodrębnienie dźwięków, których można się spodziewać w poszczególnych kawałkach całego utworu kosztem większego wymagania obliczeniowego\footnote{W dzisiejszych czasach, koszt obliczeniowy STFT nie jest istotną wadą - zazwyczaj jest pomijalny dla większości utworów muzycznych / próbek dźwiękowych poniżej 10 minut}.
 
 
 \subsubsection{Wyrównanie dźwięków - skala mel}
@@ -166,9 +167,16 @@ Końcowa analiza utworu przedstawia się następująco:
 
 \subsection{Proces przetworzenia utworu}
 
-\Huge
-TODO - tutaj diagram 
-\normalsize
+\begin{figure}[H]
+    \centering
+    \includesvg[width=0.8\textwidth]{phts/proces.svg}
+    \caption{Diagram procesu analizy rytmu utworu muzycznego.}
+\end{figure}
+
+Wykonanie procesów dzieje się według metod opisanych w podrozdziale \ref{ss:aspektyFizyczne} powyżej. 
+W tym miejscu należy wspomnieć o ułożeniu uderzeń w czasie, które pominieto wcześniej - Na podstawie odsunięcia uderzenia w oknach 4ms w posczególnych klatkach, jesteśmy w stanie określić moment uderzenia z wysoką dokładnością przy założeniu, że pomiędzy uderzeniami występuje co najmniej 40ms przerwy. Owe założnie pozwala nam wykryć uderzenia z dokładnościa w tempach do 1500 BPM - co w przypadku utworów muzycznych jest znacznie wystarczającą dokładnością, nawet dla wielu instrumentów na raz.
+Na podstawie przesunięć wynikających z nadrzędnych klatek oraz przesunięć wewnątrz klatki,  aplikacja determinuje całkowite przesunięcie poszczególnych uderzeń od początku utworu. Na tej podstawie działają zaznaczenia wizualne w GUI oraz eksport z uderzeniami w tle. 
+
 
 \subsection{Stos technologiczny}
 Aplikacja zostanie napisana w języku Python wersji 3.13, z wykorzystaniem bibliotek wizualizacyjnych oraz dostępnych publicznie aspektów wizualnych, takich jak pliki graficzne przedstawiające nuty. 
@@ -190,27 +198,57 @@ Poniżej znajduje się wykaz bibliotek, które będą planowo wykorzystane:
     
         Biblioteka wykorzystana wyłącznie do wczytania danych do formatu \verb|np.array|.
 
+    \item \emph{wav}
+    
+        Moduł wykorzystywany do zapisu pliku WAV z zaznaczonymi uderzeniami.
+
 \end{enumerate}
 
 \subsection{Modularny podział programu}
-\Huge
-TODO - opisz
-\normalsize
 
-Aplikacja składa się z wymienionego poniżej zbioru modułów, odpowiedzialnych za poszczególne aspekty analizy rytmu:
+Aplikacja składa się z wymienionego poniżej zbioru modułów oraz istotnych funkcji, odpowiedzialnych za poszczególne aspekty analizy rytmu:
 \begin{enumerate}
-    \item \emph{inout}
-    \item \emph{fourier}
-    \item \emph{onsets}
-    \item \emph{measures}
-    \item \emph{analysis}
+    \item \emph{inout} - Podstawowy moduł importujący i eksportujący nagrania dźwiękowe:
+    \begin{itemize}
+        \item \emph{import\_sound(path)} - funkcja wczytująca i konwertująca (jeżeli potrzeba) plik dźwiękowy tak, aby wyjściem była uśredniona wartość monofoniczna oraz częstotliwość próbkowania;
+        
+        \item \emph{write\_wav(path, x, sr)} - generyczny zapis pliku wyjściowego, oparty o ścieżkę, ciąg reprezentujący amplitudę fali dźwiękowej oraz częstotliwość próbkowania;
+        
+        \item \emph{resample(x,sr, target)} - funkcja przekształcająca próbkownie dźwięku do \textit{target} za pomocą filtrów dolnoprzepustowych, interpolacji liniowej oraz Dyskretnej Transformacji Fouriera. Wykorzystywana do przekształcenia dźwięku do częstotliwości 22 050 Hz;   
+    \end{itemize}
+    \item \emph{fourier} - Moduł zawierający implementację STFT oraz przekształcenia mel -> Hz i Hz -> mel;
+    \begin{itemize}
+        \item \emph{stft(signal, n\_fft, hop, center)} - Krótkoczasowa Transformacja Fouriera na podstawie okien Hanna;
+        
+        \item \emph{hz2mel(freq)} - przekształcenie harmonicznych z pasma Herz'ów na pasma mel;
+        
+        \item \emph{mel2hz(mel)} - przekształcenie harmonicznych z pasma mel na pasma Herz'owe;
+        
+        \item \emph{mel\_filterbank(sr, n\_fft, n\_mels, fmin)} - filtrowanie harmonicznych do wyrównanych pasm mel, gdzie każdy jest znormalizowany do średniej ważonej amplitud;
+    \end{itemize}
+    \item \emph{onsets} - wyznaczanie obwiedni, detekcja i klaryfikacja uderzeń:
+    \begin{itemize}
+        \item \emph{onset\_envelope(x, fb, n\_fft, fps, gamma, avg\_s)} - wyznaczenie znormalizowanej obwiedni uderzeń na podstawie unormowanych logarytmicznie pasm mel;
+        
+        \item \emph{pick\_peaks(env, fps, min\_gap, delta, avg\_s, pre\_max\_s)} - funkcja wybierająca klatki, w których występują uderzenia spośród wszystkich możliwych klatek na podstawie obwiedni. Zwraca przesunięcie czasowe oraz różnicę amplitudową, na podstawie której wykonana została detekcja;  
+        
+        \item \emph{refine\_onsets(x, sr, onset\_t, back\_s, fwd\_s, win\_s, hop\_s)} - klarowanie podprzedziału uderzenia o długości win\_s, w klatkach wybranych przez \emph{pick\_peaks}, w przedziale czasu od back\_s do fwd\_s od oryginalnej klatki detekcji uderzenia z \emph{onset\_envelope}, na podstawie wykrycia największego skoku w amplitudzie;
+
+    \end{itemize}
+    \item \emph{measures} - definicje miar tempa i metrum:
+    \begin{itemize}
+        \item \emph{estimate\_tempo(env, fps, bpm\_min, bpm\_max, prior\_bpm, prior\_sigma\_oct)} - określenie tempa na podstawie okien obwiedni;
+        \item \emph{analuze\_meter(beat\_frames, env, low, fps, meters)} - funkcja skanująca 
+    \end{itemize}
+    \item \emph{analysis} - główny moduł analizujący 
     \item \emph{main}
-    \item \emph{gui}
+    \item \emph{gui} - Graficzny Interfejs Użytkownika, operacje HID\footnote{GUI, z perspektywy implementacji oraz połączenia z funkcjami modułu analysis, zostało stworzone z pomocą sztucznej inteligencji, z uwagi na drugorzędną istotność względem całości projektu. Szablon został stworzony ręcznie w technologii Figma.}.
 \end{enumerate}
 
 \section{Ograniczenia metody}
 
 \subsection{Jednostrumieniowość}
+
 Z uwagi na analizę zespolonego dźwięku w formacie \emph{wav} w krótkich oknach czasowych, oczywistym jest że podział utworu na poszczególne instrumenty jest zadaniem graniczącycm z niemożliwością. W przypadku podania utworów, które zawierają wiele instrumentów, uderzenia, miary i wizualizacja będzie przedstawiana dla uderzeń \textbf{wszystkich} instrumentów, nie tylko dla jednego z nich lub podzielonego spektrum. 
 
 Ważnym zaznaczenia jest dokładność modelu - w przypadku ścieżek muzycznych, gdzie jeden z instrumentóœ jest charakterystycznie głośniejszy niż reszta wyciszonych, jednak istnieją miejsca gdzie dominują wyłącznie wyciszone instrumenty - wyciszone dźwięki będą wchodziły w analizę.

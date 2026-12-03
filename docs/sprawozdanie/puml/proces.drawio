@@ -1,0 +1,100 @@
+<mxfile host="65bd71144e">
+    <diagram id="3pTTHWzrn_lQ1UbQMVas" name="Page-1">
+        <mxGraphModel dx="579" dy="827" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="850" pageHeight="1100" math="0" shadow="0">
+            <root>
+                <mxCell id="0"/>
+                <mxCell id="1" parent="0"/>
+                <mxCell id="4" value="" style="edgeStyle=none;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" parent="1" source="2" target="3" edge="1">
+                    <mxGeometry relative="1" as="geometry"/>
+                </mxCell>
+                <mxCell id="2" value="Wgranie pliku&#10;dźwiękowego" style="rounded=1;" parent="1" vertex="1">
+                    <mxGeometry x="90" y="230" width="100" height="60" as="geometry"/>
+                </mxCell>
+                <mxCell id="10" value="MP3" style="edgeStyle=none;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" parent="1" source="3" target="7" edge="1">
+                    <mxGeometry relative="1" as="geometry"/>
+                </mxCell>
+                <mxCell id="3" value="WAV / MP3?" style="shape=hexagon;perimeter=hexagonPerimeter2;fixedSize=1;" parent="1" vertex="1">
+                    <mxGeometry x="210" y="240" width="90" height="40" as="geometry"/>
+                </mxCell>
+                <mxCell id="14" value="" style="edgeStyle=none;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" parent="1" source="7" target="8" edge="1">
+                    <mxGeometry relative="1" as="geometry"/>
+                </mxCell>
+                <mxCell id="7" value="Konwertowanie&#10;MP3 do WAV&#10;za pomocą soundfile" style="rounded=1;" parent="1" vertex="1">
+                    <mxGeometry x="350" y="230" width="120" height="60" as="geometry"/>
+                </mxCell>
+                <mxCell id="15" value="" style="edgeStyle=none;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" parent="1" source="8" target="9" edge="1">
+                    <mxGeometry relative="1" as="geometry"/>
+                </mxCell>
+                <mxCell id="8" value="" style="rhombus;" parent="1" vertex="1">
+                    <mxGeometry x="500" y="240" width="40" height="40" as="geometry"/>
+                </mxCell>
+                <mxCell id="18" value="" style="edgeStyle=none;entryX=1;entryY=0.5;entryDx=0;entryDy=0;" parent="1" source="9" target="16" edge="1">
+                    <mxGeometry relative="1" as="geometry"/>
+                </mxCell>
+                <mxCell id="9" value="Dostosowanie&#10;kwantyzacji &#10;- resampling" style="rounded=1;" parent="1" vertex="1">
+                    <mxGeometry x="460" y="330" width="120" height="60" as="geometry"/>
+                </mxCell>
+                <mxCell id="12" value="" style="edgeStyle=none;exitX=0.5;exitY=0;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" parent="1" source="3" target="8" edge="1">
+                    <mxGeometry relative="1" as="geometry">
+                        <mxPoint x="519.9999999999999" y="240" as="targetPoint"/>
+                        <mxPoint x="235" y="240" as="sourcePoint"/>
+                        <Array as="points">
+                            <mxPoint x="255" y="180"/>
+                            <mxPoint x="520" y="180"/>
+                        </Array>
+                    </mxGeometry>
+                </mxCell>
+                <mxCell id="13" value="WAV" style="edgeLabel;align=center;verticalAlign=middle;resizable=0;points=[];" parent="12" vertex="1" connectable="0">
+                    <mxGeometry x="-0.0954" y="2" relative="1" as="geometry">
+                        <mxPoint as="offset"/>
+                    </mxGeometry>
+                </mxCell>
+                <mxCell id="19" value="" style="edgeStyle=none;entryX=1;entryY=0.5;entryDx=0;entryDy=0;" parent="1" source="16" target="17" edge="1">
+                    <mxGeometry relative="1" as="geometry"/>
+                </mxCell>
+                <mxCell id="16" value="Zastosowanie&#10;Krótkoczasowej &#10;Transformacji&#10; Fouriera - STFT" style="rounded=1;" parent="1" vertex="1">
+                    <mxGeometry x="290" y="330" width="120" height="60" as="geometry"/>
+                </mxCell>
+                <mxCell id="26" value="" style="edgeStyle=none;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" parent="1" source="17" target="20" edge="1">
+                    <mxGeometry relative="1" as="geometry"/>
+                </mxCell>
+                <mxCell id="17" value="Przekształcenie&#10; harmonicznych z pasm&#10; opartych na Herz'ach&#10;na pasma mel" style="rounded=1;" parent="1" vertex="1">
+                    <mxGeometry x="80" y="330" width="150" height="60" as="geometry"/>
+                </mxCell>
+                <mxCell id="27" value="" style="edgeStyle=none;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" parent="1" source="20" target="21" edge="1">
+                    <mxGeometry relative="1" as="geometry"/>
+                </mxCell>
+                <mxCell id="20" value="Wyznaczenie&#10;obwiedni uderzeń&#10;dla każdego&#10;okna czasowego" style="rounded=1;" parent="1" vertex="1">
+                    <mxGeometry x="95" y="430" width="120" height="60" as="geometry"/>
+                </mxCell>
+                <mxCell id="28" value="" style="edgeStyle=none;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" parent="1" source="21" target="22" edge="1">
+                    <mxGeometry relative="1" as="geometry"/>
+                </mxCell>
+                <mxCell id="21" value="Klarowanie&#10;onset'ów " style="rounded=1;" parent="1" vertex="1">
+                    <mxGeometry x="290" y="430" width="120" height="60" as="geometry"/>
+                </mxCell>
+                <mxCell id="29" value="" style="edgeStyle=none;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" parent="1" source="22" target="23" edge="1">
+                    <mxGeometry relative="1" as="geometry"/>
+                </mxCell>
+                <mxCell id="22" value="Determinacja czasu&#10;poszczególnych &#10;uderzeń" style="rounded=1;" parent="1" vertex="1">
+                    <mxGeometry x="460" y="430" width="120" height="60" as="geometry"/>
+                </mxCell>
+                <mxCell id="30" value="" style="edgeStyle=none;entryX=1;entryY=0.5;entryDx=0;entryDy=0;" parent="1" source="23" target="24" edge="1">
+                    <mxGeometry relative="1" as="geometry"/>
+                </mxCell>
+                <mxCell id="23" value="Określenie tempa&#10;na podstawie&#10; okien czasowych" style="rounded=1;" parent="1" vertex="1">
+                    <mxGeometry x="460" y="540" width="120" height="60" as="geometry"/>
+                </mxCell>
+                <mxCell id="31" value="" style="edgeStyle=none;entryX=1;entryY=0.5;entryDx=0;entryDy=0;" parent="1" source="24" target="25" edge="1">
+                    <mxGeometry relative="1" as="geometry"/>
+                </mxCell>
+                <mxCell id="24" value="Określenie metrum&#10;na podstawie&#10;powtarzalności&#10;okien uderzeń" style="rounded=1;" parent="1" vertex="1">
+                    <mxGeometry x="290" y="540" width="120" height="60" as="geometry"/>
+                </mxCell>
+                <mxCell id="25" value="Ułożenie uderzeń&#10;w czasie i &#10;dodatki w GUI" style="rounded=1;" parent="1" vertex="1">
+                    <mxGeometry x="95" y="540" width="120" height="60" as="geometry"/>
+                </mxCell>
+            </root>
+        </mxGraphModel>
+    </diagram>
+</mxfile>

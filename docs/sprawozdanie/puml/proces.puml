@@ -1,0 +1,34 @@
+@startuml proces_tem26
+
+:Wgranie pliku dźwiękowego;
+if (WAV czy MP3?) is (MP3) then  
+:Konwertowanie MP3 do WAV 
+za pomocą soundfile;
+else (WAV)
+
+endif
+
+:Dostosowanie kwantyzacji - resampling;
+
+:Zastosowanie Krótkoczasowej 
+Transformacji Fouriera - STFT;
+
+:Konwersja harmonicznych z pasm 
+opartych na Herz'ach na pasma mel;
+
+:Wyznaczenie obwiedni uderzeń 
+dla każdego z okien czasowych;
+
+:Klarowanie onset'ów i determinacja
+ czasu poszczególnych uderzeń;
+
+:Analiza tempa na podstawie
+okien czasowych;
+
+:Analiza metrum na podstawie 
+powtarzalności klatek uderzeń;
+
+:Ustawienie uderzeń w czasie 
+w GUI;
+
+@enduml

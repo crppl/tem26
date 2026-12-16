@@ -11,30 +11,121 @@ def moving_average(x, n):
     return np.convolve(xp, np.ones(k) / k, mode="valid")
 
 
-def onset_envelope(X, fb, n_fft, fps, gamma=100.0, avg_s=0.5):
-    """
-    mag -> pasma mel -> log1p(gamma*.) -> roznica w czasie -> prostowanie -> srednia po pasmach
-        -> odjecie lokalnej sredniej -> normalizacja std.
-    Zwraca: env (M,), D (M, B) - flux per pasmo (przydatny do cech basu).
-    """
-    mag = np.abs(X) / (n_fft / 4)               # sinusoida o amplitudzie 1 -> ~1
-    S = np.log1p(gamma * (mag @ fb.T))           # (M, B)
-    D = np.maximum(0, np.diff(S, axis=0))
-    D = np.vstack([np.zeros((1, D.shape[1])), D])
-    flux = D.mean(axis=1)
+def smooth_spectrum(M, fps, tau=0.5):
+    """Lokalny poziom odniesienia każdego pasma mel (EMA)."""
+    M = np.asarray(M, dtype=float)
+    if fps <= 0 or tau <= 0:
+        raise ValueError("fps oraz tau muszą być dodatnie.")
+    if len(M) == 0:
+        return M.copy()
+    alpha = -np.expm1(-1.0 / (fps * tau))
+    B = np.empty_like(M)
+    B[0] = M[0]
+    for t in range(1, len(M)):
+        B[t] = (1.0 - alpha) * B[t - 1] + alpha * M[t]
+    return B
+
+
+def normalize_envelope(flux, fps, avg_s=0.5):
+    """Odejmuje lokalną średnią i normalizuje obwiednię przez std."""
+    if len(flux) == 0:
+        return flux.copy()
     env = np.maximum(0, flux - moving_average(flux, int(avg_s * fps)))
-    return env / (env.std() + 1e-9), D
+    return env / (env.std() + 1e-9)
+
+
+def moving_median_mad(x, n):
+    """Lokalna mediana i MAD w tym samym oknie czasowym."""
+    x = np.asarray(x, dtype=float)
+    if not len(x):
+        return x.copy(), x.copy()
+    pad = min(max(1, int(n) | 1) // 2, len(x) - 1)
+    windows = np.lib.stride_tricks.sliding_window_view(
+        np.pad(x, pad, mode="reflect"), 2 * pad + 1)
+    median = np.median(windows, axis=1)
+    mad = np.median(np.abs(windows - median[:, None]), axis=1)
+    return median, mad
+
+
+def spectral_activity_mask(mag, M, B, fps, eps, silence_db=-65.0,
+                           noise_s=0.5, noise_mad=1.0, novelty_min=0.005):
+    """Bramka ciszy i lokalnej zmienności surowego widma mel.
+
+    Poziom ciszy jest względny wobec szczytu RMS ramek nagrania.
+    Zmiana widma musi przewyższać lokalne tło zmian.
+    """
+    if not len(M):
+        return np.zeros(0, dtype=bool)
+    energy = np.sqrt(np.mean(mag ** 2, axis=1))
+    active = energy > energy.max() * 10 ** (silence_db / 20)
+    diff = np.diff(M, axis=0, prepend=M[:1])
+    novelty = np.maximum(0, diff) / (B + eps)
+    k = max(1, M.shape[1] // 4)
+    novelty = np.sort(novelty, axis=1)[:, -k:].mean(axis=1)
+    median, mad = moving_median_mad(novelty, int(noise_s * fps))
+    threshold = median + noise_mad * 1.4826 * mad + novelty_min
+    evidence = novelty > threshold
+    # Tolerancja jednej ramki: maksimum obwiedni i surowego flux
+    # nie muszą wypadać dokładnie w tym samym momencie.
+    nearby = np.pad(evidence, 1, constant_values=False)
+    return active & (nearby[:-2] | nearby[1:-1] | nearby[2:])
+
+
+def onset_envelope(X, fb, n_fft, fps, gamma=100.0, avg_s=0.5,
+                   tau=0.5, eps=1e-4, harmonic_weight=0.4,
+                   silence_db=-65.0, noise_mad=2.5, novelty_min=0.01,
+                   reject_noise=True):
+    """Adaptacyjny strumień widmowy i zmiany struktury widma.
+
+    Zwraca: env (M,), D (M, B) - dodatni flux per pasmo.
+    """
+    if eps <= 0 or not 0 <= harmonic_weight <= 1:
+        raise ValueError("eps musi być dodatnie, harmonic_weight w [0, 1].")
+    mag = np.abs(X) / (n_fft / 4)
+    M = mag @ fb.T
+    B = smooth_spectrum(M, fps, tau)
+    S = np.log1p(gamma * M / (B + eps))
+
+    diff = np.diff(S, axis=0, prepend=S[:1])
+    D_positive = np.maximum(0, diff)
+    D_negative = np.maximum(0, -diff)
+
+    # Średnia wszystkich pasm i 25% najbardziej aktywnych pasm.
+    flux_mean = D_positive.mean(axis=1)
+    k = max(1, D_positive.shape[1] // 4)
+    strongest = np.sort(D_positive, axis=1)[:, -k:]
+    flux_spectral = 0.5 * flux_mean + 0.5 * strongest.mean(axis=1)
+
+    # Jednoczesne pojawianie się i zanikanie składowych widma.
+    flux_harmonic = np.minimum(flux_mean, D_negative.mean(axis=1))
+
+    env_spectral = normalize_envelope(flux_spectral, fps, avg_s)
+    env_harmonic = normalize_envelope(flux_harmonic, fps, avg_s)
+    # env = (1.0 - harmonic_weight) * env_spectral + harmonic_weight * env_harmonic
+    env = np.maximum(
+        env_spectral,
+        0.8 * env_harmonic
+    )
+    if reject_noise:
+        mask = spectral_activity_mask(mag, M, B, fps, eps, silence_db,
+                                      avg_s, noise_mad, novelty_min)
+        env = env * np.where(mask, 1.0, 0.7)
+    return env, D_positive
 
 
 
-
-def pick_peaks(env, fps, min_gap_s=0.03, delta=0.3, avg_s=0.5, pre_max_s=0.03):
-    """Maksimum lokalne + prog adaptacyjny (lokalna srednia + delta) + minimalny odstep."""
+def pick_peaks(env, fps, min_gap_s=0.03, delta=0.15, avg_s=0.5, pre_max_s=0.03,
+               mad_scale=1.0):
+    """Maksimum lokalne + mediana + skalowany MAD + delta + minimalny odstęp."""
+    env = np.asarray(env, dtype=float)
     n = len(env)
+    if not n:
+        return np.empty(0), np.empty(0)
     w = max(1, int(round(pre_max_s * fps)))
     win = np.lib.stride_tricks.sliding_window_view(np.pad(env, w), 2 * w + 1)
     is_max = env >= win.max(axis=1)
-    thr = moving_average(env, int(avg_s * fps)) + delta
+    median, mad = moving_median_mad(env, int(avg_s * fps))
+    thr = median + mad_scale * 1.4826 * mad + delta
     cand = np.flatnonzero(is_max & (env > thr))
     wait = max(1, int(round(min_gap_s * fps)))
     picked = []

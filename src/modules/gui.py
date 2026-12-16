@@ -354,6 +354,7 @@ class FileDialog(Dialog):
 
     def refresh(self):
         ents = []
+        exts = (".wav", ".mp3")
         try:
             with os.scandir(self.dir) as it:
                 for e in it:
@@ -363,7 +364,7 @@ class FileDialog(Dialog):
                         isd = e.is_dir()
                     except OSError:
                         continue
-                    if isd or e.name.lower().endswith(".wav"):
+                    if isd or e.name.lower().endswith(exts):
                         ents.append((e.name, isd))
         except OSError:
             pass
@@ -782,7 +783,10 @@ class App:
             except (wave.Error, EOFError):
                 job["err"] = "to nie jest poprawny plik WAV (PCM)"
             except Exception as ex:  # noqa: BLE001 - pokazujemy uzytkownikowi powod
+                import traceback
                 job["err"] = f"{type(ex).__name__}: {ex}"
+                print(ex)
+                print(traceback.format_exc())
 
         threading.Thread(target=work, daemon=True).start()
 

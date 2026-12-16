@@ -6,7 +6,7 @@ from modules.measures import estimate_tempo, local_tempo, analyze_meter, rhythm_
 
 def analyze(x, sr, target_sr=22050, n_fft=2048, hop=256, n_mels=40, gamma=100.0,
             meters=(3, 4), verbose=False, threshold=2.2, min_gap=.085):
-    from .detection import channel_features, candidates
+    from .detection import channel_features, candidates, shape_score, shape_candidates, distorted_features, distorted_candidates
     x=np.asarray(x,dtype=float)
     if x.ndim==1: x=x[:,None]
     if x.ndim!=2 or not len(x) or not np.isfinite(x).all():
@@ -16,11 +16,11 @@ def analyze(x, sr, target_sr=22050, n_fft=2048, hop=256, n_mels=40, gamma=100.0,
     if not len(x): raise ValueError("Za krótki sygnał")
     x-=x.mean(axis=0); x/=max(1e-12,abs(x).max()); fps=sr/hop
     fb,centers=mel_filterbank(sr,n_fft,n_mels)
-    envelopes=[]; beat_envs=[]; lows=[]; diagnostics=[]
+    envelopes=[]; beat_envs=[]; lows=[]; diagnostics=[]; shapes=[]; distorted=[]
     for c in x.T:
         X=stft(c,n_fft,hop,complex_output=True)
         env, scores, pitch, quality, stable=channel_features(c,X,fb,sr,hop,n_fft,gamma)
-        envelopes.append(env); diagnostics.append(dict(scores=scores,pitch=pitch,quality=quality,stable=stable))
+        distorted.append(distorted_features(X,sr,n_fft,fps)); shapes.append(shape_score(X,fb,fps)); envelopes.append(env); diagnostics.append(dict(scores=scores,pitch=pitch,quality=quality,stable=stable))
         beat,D=onset_envelope(X,fb,n_fft,fps,gamma)
         beat_envs.append(beat); lows.append(D[:,centers<200].mean(axis=1) if np.any(centers<200) else D[:,0])
     env=np.max(envelopes,axis=0); beat_env=np.mean(beat_envs,axis=0); low=np.mean(lows,axis=0)
@@ -33,6 +33,29 @@ def analyze(x, sr, target_sr=22050, n_fft=2048, hop=256, n_mels=40, gamma=100.0,
         if attack.max()>=4 and abs(k-i)<=4:
             t=k/fps
             if (j==0 or t>onset_t[j-1]+.025) and (j==len(ids)-1 or t<onset_t[j+1]-.025): onset_t[j]=t
+    # Zachowaj dotychczasowe detekcje i ich korektę czasową.
+    extra, shape_env=shape_candidates(shapes,diagnostics,fps,threshold,min_gap)
+    added=[]
+    for i in sorted(extra,key=lambda i:shape_env[i],reverse=True):
+        t=i/fps
+        if np.all(abs(onset_t-t)>max(.10,min_gap)) and all(abs(t-j/fps)>=min_gap for j in added):
+            added.append(i)
+    if added:
+        added=np.asarray(added,dtype=int)
+        ids=np.r_[ids,added]; onset_t=np.r_[onset_t,added/fps]; onset_w=np.r_[onset_w,shape_env[added]]
+        order=np.argsort(onset_t); ids=ids[order]; onset_t=onset_t[order]; onset_w=onset_w[order]
+        env=env.copy(); env[added]=np.maximum(env[added],shape_env[added])
+    extra, dist_env = distorted_candidates(distorted,diagnostics,fps,threshold,min_gap)
+    added=[]
+    for i in sorted(extra,key=lambda i:dist_env[i],reverse=True):
+        t=i/fps
+        if np.all(abs(onset_t-t)>min_gap) and all(abs(t-j/fps)>=min_gap for j in added):
+            added.append(i)
+    if added:
+        added=np.asarray(added,dtype=int)
+        ids=np.r_[ids,added]; onset_t=np.r_[onset_t,added/fps]; onset_w=np.r_[onset_w,dist_env[added]]
+        order=np.argsort(onset_t); ids=ids[order]; onset_t=onset_t[order]; onset_w=onset_w[order]
+        env=env.copy(); env[added]=np.maximum(env[added],dist_env[added])
     duration=len(x)/sr; valid=onset_t<duration; onset_t=onset_t[valid]; onset_w=onset_w[valid]
     latency=float(np.median(onset_t-ids[valid]/fps)) if len(onset_t) else 0.
     if len(beat_env)>max(8,int(fps)) and beat_env.max()>1e-6:
@@ -47,6 +70,7 @@ def analyze(x, sr, target_sr=22050, n_fft=2048, hop=256, n_mels=40, gamma=100.0,
     if meter is not None:
         m,p=meter['meter'],meter['phase']; res['downbeats']=beat_t[p::m]; res['profile']=bar_profile(onset_t,onset_w,beat_t,m,p)
     return res
+
 
 
 def report(res):

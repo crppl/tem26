@@ -96,6 +96,20 @@ def channel_features(x, X, fb, sr, hop, n_fft, gamma):
             & (nearby(sf)>=.8))
     extra=np.maximum(scores['spectral'],.9*scores['multiframe'])
     evidence=np.maximum(evidence,np.where(rescue,extra,0))
+    # Ponowna artykulacja stabilnej nuty: atak RMS i HF w tej samej
+    # ramce, poprzedzony zmianą widma (centrowane STFT wyprzedza atak).
+    lookback=max(1,round(.058*fps))
+    def preceding(v):
+        return np.lib.stride_tricks.sliding_window_view(
+            np.pad(v,(lookback,0)),lookback+1).max(axis=1)
+    reattack=(stable & (q>.85) & (scores['attack']>=4)
+              & (scores['pick']>=3) & (preceding(scores['spectral'])>=1.8)
+              & (preceding(sf)>=1.5))
+    # Nie zastępuj istniejących maksimów: dodaj tylko odrębne ataki.
+    existing=candidates(evidence,fps)
+    for i in candidates(np.where(reattack,scores['attack'],0),fps):
+        if not np.any(abs(existing-i)<.085*fps):
+            evidence[i]=max(evidence[i],scores['attack'][i])
     evidence[~active]=0
     return evidence,scores,pitch,q,stable
 
@@ -107,3 +121,65 @@ def candidates(env,fps,threshold=2.2,min_gap=.085):
     for i in sorted(ids,key=lambda i:env[i],reverse=True):
         if all(abs(i-j)>=min_gap*fps for j in chosen): chosen.append(i)
     return np.array(sorted(chosen),dtype=int)
+
+
+def shape_score(X, fb, fps):
+    """Zmiana względnego kształtu widma przed i po ramce (offline)."""
+    M=abs(X)@fb.T
+    S=np.log(M+max(1e-12,float(M.max())*.003))
+    S-=S.mean(axis=1,keepdims=True)
+    w=max(1,round(.035*fps)); n=len(S)
+    p=np.pad(S,((w,w),(0,0)),mode='edge')
+    a=sum(p[k:k+n] for k in range(w))/w
+    b=sum(p[k:k+n] for k in range(w+1,2*w+1))/w
+    return robust_score(np.sqrt(np.mean((a-b)**2,axis=1)),fps,.035)
+
+
+def shape_candidates(shapes, diagnostics, fps, threshold=2.2, min_gap=.085):
+    """Dodatkowe zdarzenia: zgodność kanałów lub niezależna zmiana widma.
+    Brak stabilnej okresowości jest warunkiem pomocniczym, nie detektorem.
+    """
+    def near(v,w):
+        return np.lib.stride_tricks.sliding_window_view(np.pad(v,w),2*w+1).max(axis=1)
+    w=max(1,round(.023*fps)); q=np.max([d['quality'] for d in diagnostics],axis=0)
+    lowq=near(1-q,max(1,round(.035*fps)))>.32
+    spectral=np.max([d['scores']['spectral'] for d in diagnostics],axis=0)
+    shape=np.max(shapes,axis=0)
+    agreement=np.min([near(v,w) for v in shapes],axis=0)>=1.0 if len(shapes)>1 else np.zeros(len(shape),bool)
+    e=np.where(lowq & (agreement | (near(spectral,w)>=1.3)),shape,0)
+    return candidates(e,fps,1.4*threshold/2.2,min_gap),e
+
+
+def distorted_features(X, sr, n_fft, fps):
+    """Fine-bin spectral redistribution in sustained broadband audio."""
+    M = abs(X)
+    f = np.fft.rfftfreq(n_fft, 1/sr)
+    low = (f >= 65) & (f <= 1500)
+    broad = (f >= 215) & (f <= 4300)
+    if not low.any() or not broad.any():
+        return np.zeros(len(M)), np.zeros(len(M), dtype=bool)
+    A = M[:, low] ** .7
+    A /= np.maximum(np.linalg.norm(A, axis=1, keepdims=True), 1e-10)
+    w = max(1, round(.035*fps)); n = len(A)
+    P = np.pad(A, ((w,w),(0,0)), mode='edge')
+    a = sum(P[k:k+n] for k in range(w))/w
+    b = sum(P[k:k+n] for k in range(w+1,2*w+1))/w
+    score = robust_score(np.linalg.norm(a-b,axis=1),fps,.015)
+    E = np.sqrt(np.mean(M**2,axis=1))
+    w = max(1, round(.29*fps))
+    def windows(v):
+        return np.lib.stride_tricks.sliding_window_view(np.pad(v,w,mode='edge'),2*w+1)
+    lo, hi = np.percentile(windows(E), [10,90],axis=1)
+    B = M[:,broad]
+    flat = np.exp(np.mean(np.log(B+1e-8),axis=1))/np.maximum(np.mean(B,axis=1),1e-8)
+    gate = (lo > .48*hi) & (lo > .05*E.max()) & (np.median(windows(flat),axis=1) > .60)
+    return score, gate
+
+
+def distorted_candidates(features, diagnostics, fps, threshold=2.2, min_gap=.085):
+    score = np.mean([s for s,g in features],axis=0)
+    gate = np.logical_and.reduce([g for s,g in features])
+    q = np.max([d['quality'] for d in diagnostics],axis=0)
+    e = np.where(gate & (q < .65),score,0)
+    return candidates(e,fps,.5*threshold,max(.10,min_gap)),e
+

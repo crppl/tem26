@@ -6,4 +6,4 @@ docs/sprawozdanie/sprawozdanie.syn*
 docs/sprawozdanie/sprawozdanie.toc
 docs/sprawozdanie/svg-inkscape
 media/*_ticks.wav
-src/modules/__pycache__
+src/modules/__pycache__/

@@ -19,7 +19,7 @@ def import_sound(path:str) -> List:
     if ospath.isdir(path):
         raise IsADirectoryError("Provided path leads to directory.")
 
-    ext = path.rsplit(".", 1)[1]
+    ext = ospath.splitext(path)[1].lower().lstrip(".")
 
     if not ext  in ('wav', 'mp3'):
         raise FileExistsError("Provided file has the wrong extension.")
@@ -59,3 +59,11 @@ def fft_convolve_same(x, h):
     y = np.fft.irfft(np.fft.rfft(x, nfft) * np.fft.rfft(h, nfft), nfft)[:n]
     s = (len(h) - 1) // 2
     return y[s:s + len(x)]
+
+
+def import_channels(path):
+    if ospath.splitext(path)[1].lower() not in ('.wav','.mp3'):
+        raise ValueError('Obsługiwane formaty: WAV i MP3')
+    x,sr=sf.read(path,dtype='float64',always_2d=True)
+    if len(x)<2: raise ValueError('Za krótki plik audio')
+    return x-x.mean(axis=0),sr

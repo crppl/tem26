@@ -71,7 +71,6 @@ RECT_TITLE = (0, 0, W0, 15)
 DOTS = {"green": (392, 3, 9, 9), "yellow": (404, 3, 9, 9), "red": (417, 3, 9, 9)}
 MENU_Y, MENU_H, MENU_W, MENU_X0, MENU_DX = 19, 13, 46, 11, 49
 LIGHT_C, LIGHT_R = (66, 72), 35
-RECT_COUNTER = (144, 37, 37, 70)
 RECT_INFO = (228, 37, 164, 70)
 RECT_FIELD = (11, 134, 409, 119)
 RECT_SCROLL = (11, 256, 409, 4)
@@ -354,7 +353,6 @@ class FileDialog(Dialog):
 
     def refresh(self):
         ents = []
-        exts = (".wav", ".mp3")
         try:
             with os.scandir(self.dir) as it:
                 for e in it:
@@ -364,7 +362,8 @@ class FileDialog(Dialog):
                         isd = e.is_dir()
                     except OSError:
                         continue
-                    if isd or e.name.lower().endswith(exts):
+                    extensions = (".wav", ".mp3") if self.mode == "open" else (".wav",)
+                    if isd or e.name.lower().endswith(extensions):
                         ents.append((e.name, isd))
         except OSError:
             pass
@@ -562,13 +561,13 @@ HELP_LINES = [
     "B – światło reaguje na uderzenia / na beaty",
     "[ i ] – korekta synchronizacji światła (±10 ms)",
     "Ctrl+O – otwórz plik,  Ctrl+S – zapisz wynik",
-    "Przeciągnij plik WAV na okno, aby go otworzyć",
+    "Przeciągnij plik WAV lub MP3 na okno, aby go otworzyć",
     "Kropki na linii pod falą to wykryte uderzenia",
     "Zielona / żółta / czerwona kropka: pełny ekran / minimalizuj / zamknij",
 ]
 ABOUT_LINES = [
     "Analiza rytmu",
-    "Tempo, beaty, metrum i uderzenia z pliku WAV.",
+    "Tempo, beaty, metrum i uderzenia z pliku WAV lub MP3.",
     "Analiza: NumPy.  Interfejs i dźwięk: pygame.",
     "Interfejs wg projektu Figma „Tem26_apka”.",
 ]
@@ -778,15 +777,16 @@ class App:
 
         def work():
             try:
-                x, sr = import_sound(path)
-                job["ok"] = (path, x, sr, analyze(x, sr, p["sr"], p["nfft"], p["hop"], gamma=p["gamma"]))
+                from .inout import import_channels
+                channels, sr = import_channels(path)
+                x = channels.mean(axis=1)
+                job["ok"] = (path, x, sr, analyze(channels, sr, p["sr"], p["nfft"], p["hop"], gamma=p["gamma"]))
             except (wave.Error, EOFError):
-                job["err"] = "to nie jest poprawny plik WAV (PCM)"
+                job["err"] = "to nie jest poprawny plik audio (WAV lub MP3)"
             except Exception as ex:  # noqa: BLE001 - pokazujemy uzytkownikowi powod
                 import traceback
+                traceback.print_exc()
                 job["err"] = f"{type(ex).__name__}: {ex}"
-                print(ex)
-                print(traceback.format_exc())
 
         threading.Thread(target=work, daemon=True).start()
 
@@ -1043,13 +1043,6 @@ class App:
     def flash_level(self):
         return self.flash_s * float(np.exp(-(time.perf_counter() - self.flash_t) / 0.09))
 
-    def beat_position(self):
-        d = self.doc
-        if not d or not d.meter or len(d.beats) == 0:
-            return None
-        i = int(np.searchsorted(d.beats, d.player.pos, side="right")) - 1
-        return None if i < 0 else (i - d.phase) % d.meter + 1
-
     # ---------- rysowanie ----------
     def draw(self):
         scr, d = self.screen, self.doc
@@ -1082,10 +1075,6 @@ class App:
 
     def draw_info(self):
         d = self.doc
-        n = self.beat_position()
-        a = "–" if n is None else str(n)
-        b = str(d.meter) if d and d.meter else "–"
-        self.text(f"{a} / {b}", RECT_COUNTER, 12, CREAM, "ui")
         x, y, w, h = RECT_INFO
         if d:
             lines = [f"Tytuł: {d.title}", f"Tempo: {d.res['bpm']:.1f} bpm",
@@ -1094,7 +1083,7 @@ class App:
         elif self.loading:
             lines = ["Analizuję plik", self.loading + "." * (1 + int(time.time() * 3) % 3), "", ""]
         else:
-            lines = ["Brak pliku", "File → Open file", "lub przeciągnij plik WAV", ""]
+            lines = ["Brak pliku", "File → Open file", "lub przeciągnij plik WAV lub MP3", ""]
         for i, s in enumerate(lines):
             self.text(s, (x, y + 4 + i * 15, w, 15), 10, CREAM, "ui")
 
@@ -1105,7 +1094,7 @@ class App:
         rad = round(8 * self.S)
         if not d:
             self.rrp(r, self.cfg["field"], rad)
-            msg = "Analizuję…" if self.loading else "Otwórz plik WAV  (File → Open file  lub  Ctrl+O)"
+            msg = "Analizuję…" if self.loading else "Otwórz plik WAV lub MP3  (File → Open file  lub  Ctrl+O)"
             self.text(msg, F, 10, CREAM_D, "ui", align="center")
             return
         lane_y = F[1] + F[3] - 14                   # linia pozioma z kropkami uderzen

@@ -1,44 +1,51 @@
-from modules.inout import resample
+from modules.inout import resample, write_wav
 import numpy as np
 from modules.fourier import stft, mel_filterbank
 from modules.onsets import onset_envelope, pick_peaks, refine_onsets, track_beats
 from modules.measures import estimate_tempo, local_tempo, analyze_meter, rhythm_features, bar_profile
 
 def analyze(x, sr, target_sr=22050, n_fft=2048, hop=256, n_mels=40, gamma=100.0,
-            meters=(3, 4), verbose=False):
-    x = resample(x, sr, target_sr)
-    sr = target_sr
-    x = x - x.mean()
-    x = x / (np.abs(x).max() + 1e-12)
-    fps = sr / hop
-
-    X = stft(x, n_fft, hop)
-    print(len(X))
-    fb, centers = mel_filterbank(sr, n_fft, n_mels)
-    env, D = onset_envelope(X, fb, n_fft, fps, gamma)
-    low = D[:, centers < 200].mean(axis=1) if np.any(centers < 200) else D[:, 0]
-
-    print(env)
-    print(len(env))
-    print(max(env))
-    print(min(env))
-
-    onset_raw, onset_w = pick_peaks(env, fps)
-    onset_t = refine_onsets(x, sr, onset_raw)
-    latency = float(np.median(onset_t - onset_raw)) if len(onset_t) else 0.0
-    bpm, bpm_grid, curve = estimate_tempo(env, fps)
-    lt_t, lt_bpm = local_tempo(env, fps)
-    beat_frames = track_beats(env, fps, bpm)
-    beat_t = beat_frames / fps + latency       # ta sama korekta opoznienia co dla onsetow
-    meter = analyze_meter(beat_frames, env, low, fps, meters)
-    feats = rhythm_features(onset_t, onset_w, beat_t) if len(beat_t) > 2 else {}
-    res = dict(sr=sr, fps=fps, duration=len(x) / sr, env=env, onsets=onset_t,
-               onset_strength=onset_w, bpm=bpm, local_t=lt_t, local_bpm=lt_bpm,
-               beats=beat_t, latency=latency, meter=meter, features=feats, audio=x)
+            meters=(3, 4), verbose=False, threshold=2.2, min_gap=.085):
+    from .detection import channel_features, candidates
+    x=np.asarray(x,dtype=float)
+    if x.ndim==1: x=x[:,None]
+    if x.ndim!=2 or not len(x) or not np.isfinite(x).all():
+        raise ValueError("Niepoprawny lub pusty sygnał audio")
+    if min(sr,target_sr,hop,n_fft,n_mels)<=0 or n_fft<16: raise ValueError("Niepoprawne parametry analizy")
+    x=np.column_stack([resample(c,sr,target_sr) for c in x.T]); sr=target_sr
+    if not len(x): raise ValueError("Za krótki sygnał")
+    x-=x.mean(axis=0); x/=max(1e-12,abs(x).max()); fps=sr/hop
+    fb,centers=mel_filterbank(sr,n_fft,n_mels)
+    envelopes=[]; beat_envs=[]; lows=[]; diagnostics=[]
+    for c in x.T:
+        X=stft(c,n_fft,hop,complex_output=True)
+        env, scores, pitch, quality, stable=channel_features(c,X,fb,sr,hop,n_fft,gamma)
+        envelopes.append(env); diagnostics.append(dict(scores=scores,pitch=pitch,quality=quality,stable=stable))
+        beat,D=onset_envelope(X,fb,n_fft,fps,gamma)
+        beat_envs.append(beat); lows.append(D[:,centers<200].mean(axis=1) if np.any(centers<200) else D[:,0])
+    env=np.max(envelopes,axis=0); beat_env=np.mean(beat_envs,axis=0); low=np.mean(lows,axis=0)
+    ids=candidates(env,fps,threshold,min_gap); onset_t=ids/fps; onset_w=env[ids]
+    # Korekta tylko przy wyraźnym ataku energii; nie przesuwamy zmian tonalnych na siłę.
+    for j,i in enumerate(ids):
+        a=max(0,i-1); b=min(len(env),i+5)
+        attack=np.max([d['scores']['attack'][a:b] for d in diagnostics],axis=0)
+        k=a+int(attack.argmax())
+        if attack.max()>=4 and abs(k-i)<=4:
+            t=k/fps
+            if (j==0 or t>onset_t[j-1]+.025) and (j==len(ids)-1 or t<onset_t[j+1]-.025): onset_t[j]=t
+    duration=len(x)/sr; valid=onset_t<duration; onset_t=onset_t[valid]; onset_w=onset_w[valid]
+    latency=float(np.median(onset_t-ids[valid]/fps)) if len(onset_t) else 0.
+    if len(beat_env)>max(8,int(fps)) and beat_env.max()>1e-6:
+        bpm,_,_=estimate_tempo(beat_env,fps); lt_t,lt_bpm=local_tempo(beat_env,fps)
+        beat_frames=np.asarray(track_beats(beat_env,fps,bpm),dtype=int)
+        beat_frames=beat_frames[(beat_frames>=0)&(beat_frames<len(beat_env))&(beat_frames/fps<duration)]
+    else:
+        bpm=0.; lt_t=np.array([duration/2]); lt_bpm=np.array([0.]); beat_frames=np.empty(0,dtype=int)
+    beat_t=beat_frames/fps; meter=analyze_meter(beat_frames,beat_env,low,fps,meters)
+    feats=rhythm_features(onset_t,onset_w,beat_t) if len(beat_t)>2 else {}
+    res=dict(sr=sr,fps=fps,duration=duration,env=env,beat_env=beat_env,onsets=onset_t,onset_strength=onset_w,bpm=bpm,local_t=lt_t,local_bpm=lt_bpm,beats=beat_t,latency=latency,meter=meter,features=feats,audio=x.mean(axis=1),diagnostics=diagnostics)
     if meter is not None:
-        m, p = meter["meter"], meter["phase"]
-        res["downbeats"] = beat_t[p::m]
-        res["profile"] = bar_profile(onset_t, onset_w, beat_t, m, p)
+        m,p=meter['meter'],meter['phase']; res['downbeats']=beat_t[p::m]; res['profile']=bar_profile(onset_t,onset_w,beat_t,m,p)
     return res
 
 

@@ -5,13 +5,19 @@
 import numpy as np 
 from .inout import import_sound
 
-def stft(signal, n_fft:int = 2048, hop:int = 256, center=True):
-    win = np.hanning(n_fft)
+def stft(signal, n_fft=2048, hop=256, center=True, complex_output=False):
+    x = np.asarray(signal)
     if center:
-        x = np.pad(signal, n_fft // 2, mode="reflect")
-    n_frames = 1 + (len(x) - n_fft) // hop
-    idx = np.arange(n_fft)[None, :] + hop * np.arange(n_frames)[:, None]
-    return np.abs(np.fft.rfft(x[idx] * win, axis=1))   
+        x = np.pad(x, n_fft//2, mode="reflect" if len(x)>1 else "constant")
+    if len(x)<n_fft:
+        x=np.pad(x,(0,n_fft-len(x)))
+    frames=np.lib.stride_tricks.sliding_window_view(x,n_fft)[::hop]
+    out=np.empty((len(frames),n_fft//2+1),dtype=np.complex64 if complex_output else np.float32)
+    win=np.hanning(n_fft)
+    for i in range(0,len(frames),256):
+        z=np.fft.rfft(frames[i:i+256]*win,axis=1)
+        out[i:i+256]=z if complex_output else abs(z)
+    return out
 
 #transf częst <=> skala melodyczna
 def hz2mel(freq):

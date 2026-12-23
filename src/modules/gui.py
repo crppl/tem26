@@ -40,8 +40,8 @@ except ImportError:
 # =============================================================================
 # PROJEKT (wartosci z pliku Figma)
 # =============================================================================
-W0, H0 = 431, 296                       # rozmiar "Okno Glowne" w jednostkach projektu
-START_SCALE = 2.2
+W0, H0 = 431, 296
+START_SCALE = 4
 
 CREAM = (247, 244, 233)                 # #F7F4E9
 CREAM_D = (132, 127, 108)               # #847f6c
@@ -56,7 +56,7 @@ G_OFF = (84, 84, 84)                    # #545454 swiatlo zgaszone
 INK = (28, 28, 26)                      # #1c1c1a
 BLUE = (62, 93, 201)                    # #3E5DC9 (paleta: niebieski)
 PINK = (212, 4, 99)                     # #D40463 (paleta: roz)
-DOT_R, DOT_Y, DOT_G = (255, 42, 42), (246, 255, 67), (0, 255, 21)
+DOT_R = (255, 42, 42)
 
 FONTS = {
     "ui": "inter,segoeui,dejavusans,arial,liberationsans,helvetica",
@@ -67,11 +67,8 @@ COLORS = dict(signal=BLUE, hits=PINK, light=CREAM, field=CREAM)   # stale (bez m
 TICKS = ["Ding", "Plate", "Pot", "Synth"]
 
 # geometria okna glownego (jednostki projektu)
-RECT_TITLE = (0, 0, W0, 15)
-DOTS = {"green": (392, 3, 9, 9), "yellow": (404, 3, 9, 9), "red": (417, 3, 9, 9)}
-MENU_Y, MENU_H, MENU_W, MENU_X0, MENU_DX = 19, 13, 46, 11, 49
+MENU_Y, MENU_H, MENU_W, MENU_X0, MENU_DX = 8, 13, 46, 11, 49
 LIGHT_C, LIGHT_R = (66, 72), 35
-RECT_COUNTER = (144, 37, 37, 70)
 RECT_INFO = (228, 37, 164, 70)
 RECT_FIELD = (11, 134, 409, 119)
 RECT_SCROLL = (11, 256, 409, 4)
@@ -363,7 +360,8 @@ class FileDialog(Dialog):
                         isd = e.is_dir()
                     except OSError:
                         continue
-                    if isd or e.name.lower().endswith(".wav"):
+                    extensions = (".wav", ".mp3") if self.mode == "open" else (".wav",)
+                    if isd or e.name.lower().endswith(extensions):
                         ents.append((e.name, isd))
         except OSError:
             pass
@@ -561,13 +559,13 @@ HELP_LINES = [
     "B – światło reaguje na uderzenia / na beaty",
     "[ i ] – korekta synchronizacji światła (±10 ms)",
     "Ctrl+O – otwórz plik,  Ctrl+S – zapisz wynik",
-    "Przeciągnij plik WAV na okno, aby go otworzyć",
+    "Przeciągnij plik WAV lub MP3 na okno, aby go otworzyć",
     "Kropki na linii pod falą to wykryte uderzenia",
     "Zielona / żółta / czerwona kropka: pełny ekran / minimalizuj / zamknij",
 ]
 ABOUT_LINES = [
     "Analiza rytmu",
-    "Tempo, beaty, metrum i uderzenia z pliku WAV.",
+    "Tempo, beaty, metrum i uderzenia z pliku WAV lub MP3.",
     "Analiza: NumPy.  Interfejs i dźwięk: pygame.",
     "Interfejs wg projektu Figma „Tem26_apka”.",
 ]
@@ -777,11 +775,15 @@ class App:
 
         def work():
             try:
-                x, sr = import_sound(path)
-                job["ok"] = (path, x, sr, analyze(x, sr, p["sr"], p["nfft"], p["hop"], gamma=p["gamma"]))
+                from .inout import import_channels
+                channels, sr = import_channels(path)
+                x = channels.mean(axis=1)
+                job["ok"] = (path, x, sr, analyze(channels, sr, p["sr"], p["nfft"], p["hop"], gamma=p["gamma"]))
             except (wave.Error, EOFError):
-                job["err"] = "to nie jest poprawny plik WAV (PCM)"
+                job["err"] = "to nie jest poprawny plik audio (WAV lub MP3)"
             except Exception as ex:  # noqa: BLE001 - pokazujemy uzytkownikowi powod
+                import traceback
+                traceback.print_exc()
                 job["err"] = f"{type(ex).__name__}: {ex}"
 
         threading.Thread(target=work, daemon=True).start()
@@ -953,18 +955,6 @@ class App:
 
     def click(self, lx, ly):
         d = self.doc
-        if inside(DOTS["red"], lx, ly):             # kropki na pasku tytulu
-            pygame.event.post(pygame.event.Event(pygame.QUIT))
-            return
-        if inside(DOTS["yellow"], lx, ly):
-            pygame.display.iconify()
-            return
-        if inside(DOTS["green"], lx, ly):
-            try:
-                pygame.display.toggle_fullscreen()
-            except pygame.error:
-                pass
-            return
         if self.menu_open is not None:              # otwarte menu
             for r, act, _ in self.drop_rects(self.menu_open):
                 if inside(r, lx, ly):
@@ -1039,22 +1029,10 @@ class App:
     def flash_level(self):
         return self.flash_s * float(np.exp(-(time.perf_counter() - self.flash_t) / 0.09))
 
-    def beat_position(self):
-        d = self.doc
-        if not d or not d.meter or len(d.beats) == 0:
-            return None
-        i = int(np.searchsorted(d.beats, d.player.pos, side="right")) - 1
-        return None if i < 0 else (i - d.phase) % d.meter + 1
-
     # ---------- rysowanie ----------
     def draw(self):
-        scr, d = self.screen, self.doc
         self.mouse = self.L(pygame.mouse.get_pos())
-        scr.fill(BG)
-        pygame.draw.rect(scr, TITLE, self.P(*RECT_TITLE))
-        self.text("Analiza rytmu" + (f" — {d.title}" if d else ""), (5, 0, 320, 15), 9, (255, 255, 255), "ui", True)
-        for name, col in (("green", DOT_G), ("yellow", DOT_Y), ("red", DOT_R)):
-            self.circle(col, self.P(*DOTS[name]).center, 4.5 * self.S)
+        self.screen.fill(BG)
         self.draw_light()
         self.draw_info()
         self.draw_field()
@@ -1078,10 +1056,6 @@ class App:
 
     def draw_info(self):
         d = self.doc
-        n = self.beat_position()
-        a = "–" if n is None else str(n)
-        b = str(d.meter) if d and d.meter else "–"
-        self.text(f"{a} / {b}", RECT_COUNTER, 12, CREAM, "ui")
         x, y, w, h = RECT_INFO
         if d:
             lines = [f"Tytuł: {d.title}", f"Tempo: {d.res['bpm']:.1f} bpm",
@@ -1090,7 +1064,7 @@ class App:
         elif self.loading:
             lines = ["Analizuję plik", self.loading + "." * (1 + int(time.time() * 3) % 3), "", ""]
         else:
-            lines = ["Brak pliku", "File → Open file", "lub przeciągnij plik WAV", ""]
+            lines = ["Brak pliku", "File → Open file", "lub przeciągnij plik WAV lub MP3", ""]
         for i, s in enumerate(lines):
             self.text(s, (x, y + 4 + i * 15, w, 15), 10, CREAM, "ui")
 
@@ -1101,7 +1075,7 @@ class App:
         rad = round(8 * self.S)
         if not d:
             self.rrp(r, self.cfg["field"], rad)
-            msg = "Analizuję…" if self.loading else "Otwórz plik WAV  (File → Open file  lub  Ctrl+O)"
+            msg = "Analizuję…" if self.loading else "Otwórz plik WAV lub MP3  (File → Open file  lub  Ctrl+O)"
             self.text(msg, F, 10, CREAM_D, "ui", align="center")
             return
         lane_y = F[1] + F[3] - 14                   # linia pozioma z kropkami uderzen
@@ -1205,7 +1179,9 @@ class App:
 def run(path=None, target_sr=22050, n_fft=2048, hop=256, gamma=100.0):
     pygame.display.init()
     pygame.font.init()
-    screen = pygame.display.set_mode((round(W0 * START_SCALE), round(H0 * START_SCALE)), pygame.RESIZABLE)
+    desktop_w, desktop_h = pygame.display.get_desktop_sizes()[0]
+    scale = min(START_SCALE, .9 * desktop_w / W0, .9 * desktop_h / H0)
+    screen = pygame.display.set_mode((round(W0 * scale), round(H0 * scale)), pygame.RESIZABLE)
     pygame.display.set_caption("Analiza rytmu")
     try:
         pygame.key.start_text_input()

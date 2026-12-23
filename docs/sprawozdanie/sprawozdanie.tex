@@ -1,12 +1,23 @@
 \documentclass{article}
 \usepackage[margin=3cm]{geometry}
 \usepackage[polish]{babel}
-\usepackage[utf8]{inputenc}
-\usepackage[T1]{fontenc}
-\usepackage{svg}
+\usepackage{iftex}
+\ifXeTeX
+    \usepackage{fontspec}
+    \setmainfont{Liberation Serif}
+\else
+    \usepackage[utf8]{inputenc}
+    \usepackage[T1]{fontenc}
+\fi
+\usepackage{graphicx}
+\usepackage{amsmath}
+\ifXeTeX
+    \usepackage{unicode-math}
+    \setmathfont{latinmodern-math.otf}
+\fi
 \usepackage{float}
 
-\title{Konspekt projektu \textbf{Automatyczna analiza rytmu utworu muzycznego} \\ w ramach przedmiotu Techniki Multimedialne}
+\title{Sprawozdanie z projektu \textbf{Automatyczna analiza rytmu utworu muzycznego} \\ w ramach przedmiotu Techniki Multimedialne}
 \author{Jan Machowski}
 \date{sem. 2026Z}
 
@@ -19,9 +30,9 @@
 \section{Cel projektu}
 Celem projektu jest stworzenie programu przeprowadzającego automatyczną analizę rytmu podanego utworu muzycznego. Aplikacja ma spełniać następujące założenia:
 \begin{enumerate}
-    \item Aplikacja przyjmuje plik dźwiękowy (mp3, wav) jako wejście, sprawdzając jego integralność;
+    \item Aplikacja przyjmuje plik dźwiękowy (mp3, wav) jako wejście, sprawdzając jego integralność;\footnote{Sprawdzenie polega na weryfikacji rozszerzenia, próbie odczytu i kontroli długości danych, a nie na porównaniu sumy kontrolnej pliku.}
     \item Aplikacja przeprowadza analizę danych pliku w celu identyfikacji rytmu
-    \item Aplikacja wyświetla podstawowe informacje o rytmie, wizualizuje rytm poprzez migającą kontrolkę świecącą podczas puszczania pliku oraz grafikę rodzaju nuty w danej chwili;
+    \item Aplikacja wyświetla podstawowe informacje o rytmie, wizualizuje rytm poprzez migającą kontrolkę świecącą podczas puszczania pliku oraz grafikę rodzaju nuty w danej chwili;\footnote{W aktualnej wersji aplikacja pokazuje znaczniki początków dźwięków na przebiegu czasowym. Nie rozpoznaje wartości nut ani nie tworzy zapisu nutowego.}
     \item Aplikacja umożliwia zapisanie rytmu w pliku dźwiękowym, gdzie rytm wybijany jest domyślnym dźwiękiem.
 \end{enumerate}
 
@@ -47,12 +58,12 @@ W zachodniej notacji muzycznej, podstawową metodą rozpoznawania rytmu jest gra
     \item Sześćdziesiątka-czwórka;
 \end{itemize}
 
-Każda nuta posiada swój odpowiednik pauzowy, odpowiadający tej samej jednostce czasu co związana z nią nuta. Poniżej znajduje się wizualna reprezentacja nut oraz pauz..
+Każda nuta posiada swój odpowiednik pauzowy, odpowiadający tej samej jednostce czasu co związana z nią nuta. Poniżej znajduje się wizualna reprezentacja nut oraz pauz.
 
 
 \begin{figure}[H]
     \centering
-    \includesvg[width=0.7\textwidth]{phts/nuty.svg}
+    \includegraphics[width=0.7\textwidth]{phts/nuty.png}
     \caption{Wizualna reprezentacja nut (górna pięciolinia) oraz odpowiadających im pauz (dolna pięciolinia), w kolejności przedstawionej w powyższej liście.}
 \end{figure}
 
@@ -63,76 +74,349 @@ Poza podstawowymi własnościami rytmicznymi istnieją \emph{przedłużenia nut}
     \item \textbf{Fermata} - przedłużenie o czas nieokreślony, zależny od interpretacji wykonawcy.
 \end{enumerate}
 
-Istotnym aspektem utworów, silnie powiązanym z rytmem, jest \textbf{metrum}. Formalnie, metrum określa liczbę poszczególnych rodzajów nut / pauz występujących w jednym takcie utworu. Taktem, z kolei, określa się najmniejszym odcinkiem tekstu muzycznego - kawałkiem utworu. 
+Istotnym aspektem utworów, silnie powiązanym z rytmem, jest \textbf{metrum}. Określa ono organizację jednostek miarowych i akcentów w takcie. Górna liczba oznaczenia wskazuje liczbę jednostek zapisanych w takcie, a dolna --- ich wartość nutową. Na przykład w metrum $3/4$ takt ma trzy jednostki ćwierćnutowe. Nie oznacza to, że każdy taki takt zawiera dokładnie trzy zapisane nuty: jednostki można dzielić lub łączyć.
 
-W ramach projektu, skupimy się na utworach które można określić metrum \emph{prostym} - czyli niezmienną dla utworu jednostką, oznaczoną na początku zapisu muzycznego.
+W ramach projektu program porównuje domyślnie metra $3/4$ i $4/4$ na podstawie akcentów pulsu. Metrum proste odnosi się do podziału jednostki pulsu na dwie części, a nie do tego, czy metrum pozostaje stałe przez cały utwór.
 
-Nie istnieje dokładne, naukowe określenie rytmu lub metrum poza powyższymi znakami. Na szczęście, pojęcie rytmu jest silnie związane z innym kluczowym elementem muzyki - \textbf{tempem}. Tempo definiuje się jako \emph{szybkość wykonania utworu} - jest to element, który można określić dokładną miarą uderzeń na minutę - \textbf{BPM} (beats per minute). 
+Pojęcie rytmu jest silnie związane z innym kluczowym elementem muzyki --- \textbf{tempem}. Tempo definiuje się jako \emph{szybkość wykonania utworu} - jest to element, który można określić dokładną miarą uderzeń na minutę - \textbf{BPM} (beats per minute).\footnote{BPM odnosi się do pulsu muzycznego, a nie do liczby wszystkich początków dźwięków w minucie. Pomiędzy kolejnymi punktami pulsu może wystąpić kilka onsetów albo nie wystąpić żaden.}
 
 Zmienność tempa utworu jest indywidualne dla każdego utworu. W wielu popularnych gatunkach muzyki, tempo często jest stałe dla całej piosenki - na przykład w gatunkach pop, rock czy hip-hop. Natomiast, nie jest to żelazna zasada - zmienne tempo piosenki jest narzędziem wpływającym na ekspresję artystyczną, i występuje w praktycznie każdym gatunku muzycznym. 
 
 \subsection{Aspekty fizyczne}
-\textbf{Dźwięk} jest falą mechaniczną rozchodzącą się w środowisku sprężystym. Jak każda fala, dźwięk możemy określić trzema podstawowymi miarami:
+\textbf{Dźwięk} jest falą mechaniczną rozchodzącą się w środowisku sprężystym. Dwie istotne w analizie wielkości to:
 \begin{enumerate}
-    \item \emph{Częstotliwość} - liczba powtórzeń pełnego cyklu fali w określonej jednostce czasu (standardowo - sekundzie). Częstotliwość definiuje wysokość słyszanego dźwięku, oraz barwę tego dźwięku (rozpoznawalną jako różne instrumenty w piosence);
-    \item \emph{Amplituda} - maksymalne odchylenie fali w jednym cyklu. Jest to miara, której kwadrat jest wprost proporcjonalny z natężeniem, czyli głośnością dźwięku; 
+    \item \emph{Częstotliwość} --- liczba cykli fali na sekundę. W dźwięku okresowym częstotliwość podstawowa jest związana z wysokością dźwięku, natomiast barwa zależy między innymi od rozkładu składowych widmowych i przebiegu czasowego.
+    \item \emph{Amplituda} --- wielkość wychylenia sygnału. Przy porównywalnych warunkach fizycznych natężenie fali akustycznej jest proporcjonalne do kwadratu amplitudy ciśnienia. Odczuwana głośność nie jest tym samym co natężenie.
 \end{enumerate}
 
-\textbf{Dźwiękiem słyszalnym} określa się dźwięki, których częstotliwość znajduje się w zakresie 20Hz - 20 000 Hz. 
+\textbf{Dźwiękiem słyszalnym} określa się dźwięki, których częstotliwość znajduje się w zakresie 20Hz - 20 000 Hz.
 
-Wspominanym w projekcie aspektem fali mechanicznej jest fakt, że przenosi ze sobą energię. Oczywistym jest, że fala mechaniczna przenosi ze sobą energię, na podstawie której jest w stanie przenosić się w przestrzeni. W ramach projektu, w kodzie naprzemiennie wykorzystywane są słowa "siła" i "energia". Są one użyte do określenia tego samego, lecz innego aspektu procesu - charakterystycznego "odejścia" od standardowego strumienia fali mechanicznej (szumu), czyli uderzenie. 
+W programie przez \emph{energię} rozumie się wielkość obliczaną z próbek lub z kwadratów modułów widma, służącą do porównywania fragmentów nagrania. \emph{Siła onsetu} jest natomiast wynikiem detektora, a nie pomiarem energii akustycznej ani głośności w jednostkach fizycznych.
 
 \subsection{Kluczowe aspekty automatycznej analizy rytmu}
 
-\subsubsection{Uderzenie - onset}
-Najbardziej kluczowym aspektem analizy tempa w ścieżce dźwiękowej jest deterministyczne wyznaczenie kiedy występują \emph{uderzenia} muzyczne - \textbf{onset}, czyli momenty w których rozpoczynają się dźwięki nut. Główną determinantą onsetu względem szumu jest zwiększona "energia" fali w momencie onsetu - dla naszych aspektów, reprezentowana zwiększoną amplitudą nie wyłącznie w dziedzinie czasu, ale również częstotliwości. 
+\subsubsection{Uderzenie -- onset}
+\textbf{Onset} oznacza moment rozpoczęcia zdarzenia dźwiękowego, na przykład uderzenia w bęben, zadęcia w trąbkę lub szarpnięcia struny. Może mu towarzyszyć wzrost amplitudy, ale nie jest on warunkiem koniecznym. Początek kolejnego ruchu kostki na tle utrzymanego, przesterowanego akordu może ujawnić się jedynie jako krótka zmiana rozkładu energii w widmie. Detektor wyznacza czasy zdarzeń, nie zaś końce dźwięków, długości nut ani regularne punkty pulsu.
 
 \subsubsection{Transformata Fouriera}
-
-Transformata Fouriera to, w najczystszej postaci, przekształcenie rzeczywistej funkcji całkowalnej w funkcję, która określa stopień zespolenia oryginalnej funkcji z funkcją $f_\omega = e^{-i\omega t}$. Jest to operacja niezmiernie istotna z perspektywy analizy sygnałów dźwiękowych - z jej pomocą można odnaleźć częstotliwościowe reprezentacje sygnałów czasowych, dzieląc je na odpowiednie harmoniczne. 
+Transformata Fouriera to, w najczystszej postaci, przekształcenie rzeczywistej funkcji całkowalnej w funkcję, która określa stopień zespolenia oryginalnej funkcji z funkcją $f_\omega = e^{-i\omega t}$. Jest to operacja niezmiernie istotna z perspektywy analizy sygnałów dźwiękowych - z jej pomocą można odnaleźć częstotliwościowe reprezentacje sygnałów czasowych, dzieląc je na odpowiednie składowe częstotliwościowe i harmoniczne będące wielokrotnościami częstotliwości podstawowej.
 
 \subsubsection{Krótkoczasowa Transformata Fouriera}
+Dyskretna transformata Fouriera pełnego nagrania nie daje bezpośrednio przebiegu widma w czasie. Na przykład dopisanie zer na końcu nie tworzy nowej treści dźwiękowej, ale zmienia długość transformaty oraz siatkę częstotliwości, więc nie należy utożsamiać wynikowych wektorów DFT.
 
-Dyskretna Transformata Fouriera jest przydatna do analizy częstotliwościowej pełnego sygnału. Niestety, w przypadku detekcji rytmu i poszczególnych uderzeń nie jest ona najlepszym narzędziem właśnie przez analizę pełnego sygnału - załóżmy dwie próbki dźwiękowe, $A$ i $B$, gdzie $B = A + 30s_{cisza}$. Dla obu próbek, DTF da takie same widmo częstotliwościowe, mimo dodatkowej przerwy która zmniejsza nasze tempo i wydłuża próbkę. 
+Odpowiednim narzędziem do analizy uderzeń okazuje się \textbf{Krótkoczasowa Transformata Fouriera - STFT}. Jest to wariant, w którym sygnał dźwiękowy jest podzielony na \emph{okna czasowe}, na których następnie wykonywana jest transformata. Ten aspekt pozwala nam wydobyć poszczególne częstotliwości, a więc barwy dźwięków, w krótkich odstępach czasowych, co obrazuje jakich dźwięków należy się spodziewać. Warto zaznaczyć, że w implementacji ramki nakładają się na siebie - wykonywany jest filtr średniej ruchomej w celu upewnienia się, że podział na ramki nie "wycisza" niektórych uderzeń.
 
-Odpowiednim narzędziem do analizy uderzeń okazuje się \textbf{Krótkoczsaowa Transformata Fouriera - STFT}. Jest to wariant, w którym sygnał dźwiękowy jest podzielony na \emph{okna czasowe}, na których następnie wykonywana jest transformata. Ten aspekt pozwala nam wydobyć poszczególne częstotliwości, a więc barwy dźwięków, w krótkich odstępach czasowych, co obrazuje jakich dźwięków należy się spodziewać.
+\subsubsection{Wyrównanie dźwięków, skala mel i bank filtrów}
+Kompresja logarytmiczna ogranicza przewagę dużych amplitud nad małymi przy porównywaniu cech. W detekcji uzupełnia ją odniesienie do wolnozmiennego tła w pasmach oraz do typowego poziomu każdej cechy w jej najbliższym otoczeniu. Nie zmienia się głośności odtwarzanego pliku w celu detekcji: przekształcenia wykonuje się na danych analitycznych.
 
-\subsubsection{Wyrównanie dźwięków}
+Skala mel służy tu do zagęszczenia pasm przy niższych częstotliwościach, a dodatkowo potem, wykorzystując kompresję logarytmiczną, dźwięki są wyrównane. Zależność użyta w programie oraz jej odwrotność mają postać
+\[
+m(f)=2595\log_{10}\!\left(1+\frac{f}{700}\right),
+\qquad
+f(m)=700\left(10^{m/2595}-1\right),
+\]
+gdzie $f$ jest częstotliwością dźwięku w hercach. Na przykład 200 Hz odpowiada około 283 melom, 1000 Hz - 1000 melom, a 3000 Hz - 1876 melom - skala, jak widać, logarytmiczna.
 
-Kolejnym krokiem automatyzacji jest \emph{wyrównanie} odpowiednich dźwięków w celu ominięcia utraty cichszych, "nie-atakujących"
-\footnote{Dźwięków występujących po dużym skoku amplitudowym, często pomijanych tradycyjnymi metodami z uwagi na niższą amplitudę.} 
-dźwięków. Do tego wyrównania wykorzystana zostanie kompresja logarytmiczna, z uwagi na logarytmiczną naturę słyszanego przez człowieka dźwięku.
+Równe kroki w melach tworzą więc przedziały o różnych szerokościach w hercach. Nie oznacza to, że skala mel sama w sobie tłumi dużą amplitudę. Agregacja prążków w skali mel i logarytmiczna kompresja wartości amplitud są dwiema osobnymi operacjami.
 
-\subsubsection{Wykrywanie uderzeń i determinacja miar}
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=0.86\textwidth]{phts/mel_scale.png}
+    \caption{Zależność między częstotliwością w hercach (oś pozioma) a skalą mel (oś pionowa).}
+    \label{fig:mel}
+\end{figure}
 
-Wykrywanie poszczególnych uderzeń jest końcowym aspektem, który na podstawie wyrównanych dźwięków wyznacza czasy uderzeń - kluczowy aspekt determinujący rytm. Na jej podstawie, można wykorzystać odwrotną STFT w celu wyznaczenia lokalnego tempa oraz wyznaczyć odpowiednie dźwięki, zwieńczając projekt w przedstawieniu graficznym. 
+\subsection{Wyznaczanie początków dźwięków}
+
+\subsubsection{Próbkowanie i zmiana częstotliwości próbkowania}
+Plik dźwiękowy zawiera informację o wychyleniu sygnału w kolejnych chwilach czasu. Jeżeli w ciągu sekundy pobrano $f_s$ próbek, próbka o numerze $i$, licząc od zera, odpowiada chwili $i/f_s$. Zmieniając częstotliwość próbkowania zmieniamy więc liczbę próbek przypadających na czas trwania tej samej nuty.
+
+Przy próbkowaniu z częstotliwością $f_s$ istotną granicą jest \textbf{częstotliwość Nyquista}, równa $f_s/2$. Przy obniżaniu częstotliwości próbkowania należy uprzednio wytłumić składowe powyżej nowej granicy. W przeciwnym wypadku w otrzymanym sygnale mogą pojawić się one jako składowe o niższych częstotliwościach (aliasing).
+
+\subsubsection{Czas trwania okna a odstęp pomiędzy ramkami}
+Rozważmy dwa następujące po sobie szarpnięcia struny. Jeżeli oba znajdą się w jednym oknie, z samego widma tego okna trudno będzie określić, w którym momencie nastąpiło drugie szarpnięcie. Skracając okno możemy dokładniej prześledzić krótkotrwałą zmianę dźwięku. Utrudnia to jednak rozróżnienie składowych o zbliżonych częstotliwościach.
+
+Warto rozróżnić długość okna $N$ i krok $H$, o jaki przesuwa się je pomiędzy kolejnymi obliczeniami. Dla $H<N$ część próbek należy do obu sąsiednich ramek. Odstęp pomiędzy ich środkami wynosi $H/f_s$, a pomiędzy kolejnymi prążkami $N$-punktowej transformaty wynosi $f_s/N$. Średnia ruchoma, obliczana już dla przebiegu zmian widma, pozwala z kolei określić, na ile dana zmiana wyróżnia się na tle sąsiednich.
+
+\subsubsection{Przyrost widma i zmiana barwy dźwięku}
+Niech $S_b[n]$ oznacza wartość otrzymaną dla pasma $b$ w ramce $n$ po kompresji logarytmicznej. Chcąc ustalić, w których pasmach dźwięk się wzmocnił, wystarczy obliczyć
+\[
+D_b[n]=\max\{0,S_b[n]-S_b[n-1]\}.
+\]
+Uśredniając otrzymane wartości po pasmach uzyskujemy miarę \emph{przyrostu widma} (ang. \emph{spectral flux}). Gdy w trakcie zmiany akordu jedne składowe zanikają, a pojawiają się inne, przyrost w jednym paśmie nie zostanie w ten sposób zniesiony przez spadek w drugim.
+
+Podobna sytuacja ma miejsce, gdy gitarzysta wykonuje \emph{vibrato}. Wraz z niewielką zmianą wysokości dźwięku maksimum widma może przesunąć się na sąsiedni prążek. W metodzie \emph{SuperFlux} wartość prążka porównuje się z największą wartością w jego otoczeniu w poprzedniej ramce. Jeżeli ta sama składowa jedynie nieznacznie się przesunęła, otrzymany przyrost będzie odpowiednio mniejszy.
+
+\subsubsection{Atak dźwięku i jego wybrzmiewanie}
+Jedną z wielkości pozwalających prześledzić narastanie dźwięku jest \textbf{wartość skuteczna} sygnału (ang. \emph{root mean square}, RMS). Dla $L$ kolejnych próbek wynosi ona
+\[
+x_{\mathrm{RMS}}=\sqrt{\frac{1}{L}\sum_{j=0}^{L-1}x[j]^2}.
+\]
+Tę samą wielkość można obliczyć dla różnic kolejnych próbek $x[j]-x[j-1]$. Szybkie zmiany przebiegu, towarzyszące np. uderzeniu kostką w strunę, są wówczas lepiej widoczne.
+
+W przypadku gitary przesterowanej kolejne uderzenie może nastąpić w trakcie wybrzmiewania poprzedniego, przy niewielkiej zmianie wartości skutecznej. Pomocne jest wtedy porównanie udziału poszczególnych składowych w widmie przed uderzeniem i po nim. Można również sprawdzić, czy składowe zachowały dotychczasowy przebieg fazy. Jeżeli przyrost fazy danego prążka był stały, jej przewidywana wartość w kolejnej ramce wynosi $2\phi[n-1]-\phi[n-2]$. Odstępstwo od tego przewidywania może towarzyszyć zarówno nowemu uderzeniu, jak i działaniu efektu dźwiękowego.
 
 
-\section{Planowana implementacja techniczna}
+\subsubsection{Wybór maksimów obwiedni}
+Wartości danej cechy, obliczone dla kolejnych ramek, tworzą przebieg, na którym szukamy lokalnych maksimów. Ten sam przyrost amplitudy, nieznaczny w trakcie gry całej perkusji, może być bardzo wyraźny w trakcie cichego uderzenia w talerz. Za punkt odniesienia można przyjąć medianę wartości cechy w otoczeniu badanej ramki, a za miarę ich rozrzutu medianę bezwzględnych odchyleń od tej mediany (MAD). Pojedyncze silne uderzenie ma wówczas mniejszy wpływ na ocenę sąsiednich uderzeń niż w przypadku użycia średniej arytmetycznej.
+
+Jedno uderzenie może spowodować wystąpienie kilku pobliskich maksimów. Ustalenie minimalnego odstępu pomiędzy nimi pozwala ograniczyć liczbę powtórnych wykryć tego samego uderzenia. Zbyt duży odstęp spowoduje z kolei pominięcie części dźwięków przy szybkiej grze.
+
+\subsection{Okresowość dźwięku i rytmu}
+
+\subsubsection{Autokorelacja}
+\textbf{Autokorelacja} pozwala ustalić, w jakim stopniu przebieg przypomina samego siebie po przesunięciu w czasie. Dla ciągu $u$ o długości $L$ jedną z postaci tej zależności jest
+\[
+R[\ell]=\frac{1}{L-\ell}\sum_{j=0}^{L-\ell-1}u[j]u[j+\ell],
+\qquad 0\leq\ell<L.
+\]
+W przypadku dźwięku okresowego odstęp pomiędzy powtórzeniami przebiegu pozwala określić jego częstotliwość podstawową. Przykładowo, dla dźwięku o częstotliwości 440 Hz okres wynosi około $2{,}27$ ms.
+
+Jeżeli natomiast porównamy ze sobą fragmenty obwiedni przyrostu widma, możemy odnaleźć powtarzające się uderzenia. Dla odstępu $T$ sekund pomiędzy kolejnymi punktami pulsu tempo wynosi $60/T$ BPM. Gdy muzyk gra równomiernie ósemki w tempie 120 BPM, przyjmując ćwierćnutę za jednostkę pulsu, początki nut dzieli $0{,}25$ s, a punkty pulsu $0{,}5$ s. Oba odstępy mogą być widoczne w autokorelacji.
+
+\subsubsection{Położenie pulsu i akcentów w takcie}
+Znając tempo utworu wiemy, co jaki czas należy spodziewać się kolejnej miary. W dalszym ciągu pozostaje ustalić, od którego momentu należy zacząć liczenie. Można w tym celu porównać całe ciągi punktów pulsu, biorąc pod uwagę siłę występujących w ich pobliżu uderzeń oraz regularność odstępów. Zapamiętując dla każdego punktu najkorzystniejszy poprzedzający go ciąg, możemy następnie odtworzyć położenie kolejnych miar. Jest to przykład zastosowania \emph{programowania dynamicznego}.
+
+Jeżeli silniejszy akcent przypada regularnie na co trzecią miarę, można przypuszczać, że utwór grany jest w metrum $3/4$. Położenie tego akcentu pomaga również ustalić, na którą z trzech miar przypada początek taktu. Ustalenie liczby miar w takcie i położenia pierwszej z nich to dwa osobne zagadnienia.
+
+\subsubsection{Podział jednostki pulsu i swing}
+Położenie uderzenia w chwili $t$ pomiędzy punktami pulsu $t_i$ i $t_{i+1}$ można przedstawić jako część czasu trwania jednej miary
+\[
+p=\frac{t-t_i}{t_{i+1}-t_i}.
+\]
+Przy równym podziale ćwierćnuty na dwie ósemki druga z nich rozpoczyna się w połowie miary. W przypadku \emph{swingu} pierwszy z dwóch dźwięków zajmuje zwykle większą część miary. Jeżeli drugi rozpoczyna się po upływie $2/3$ miary, stosunek odstępów pomiędzy początkami dźwięków wynosi $2:1$. 
+
+\section{Implementacja techniczna}
+
+\subsection{Przebieg analizy utworu}
+\label{sec:proces}
+Po wczytaniu utworu program wyznacza czasy rozpoczęcia poszczególnych dźwięków według opisanej wyżej (oraz niżej) metody oraz, niezależnie od nich, wyznacza tempo, puls i metrum utworu. W obu przypadkach korzysta z widma tych samych fragmentów nagrania. 
 
 \subsection{Stos technologiczny}
-Aplikacja zostanie napisana w języku Python wersji 3.13, z wykorzystaniem bibliotek wizualizacyjnych oraz dostępnych publicznie aspektów wizualnych, takich jak pliki graficzne przedstawiające nuty. 
+Aplikację napisano w języku Python. \emph{NumPy} służy do obliczeń na próbkach i widmach, \emph{SoundFile} odczytuje pliki dźwiękowe do tablic, a \emph{pygame} obsługuje interfejs i odtwarzanie. Zapis pliku WAV realizuje standardowy moduł \texttt{wave}. Algorytm wyznaczania onsetów, pulsu i tempa jest zaimplementowany w projekcie.
 
-W celach akademickich, moduł detekcji tempa oraz wyznaczania rytmu zostanie napisany własnoręcznie, nie wykorzystując zewnętrznych bibliotek do wspomnianej detekcji. 
+\subsection{Wczytanie i przygotowanie nagrania}
+Po wybraniu pliku metoda \texttt{open\_path} sprawdza jego dostępność i uruchamia odczyt i analizę w wątku roboczym. Pętla zdarzeń GUI może w tym czasie wyświetlać stan ładowania. Drugi plik nie zostanie przyjęty do analizy, dopóki poprzednie zadanie nie zakończy się wynikiem lub błędem.
 
-Poniżej znajduje się wykaz bibliotek, które będą planowo wykorzystane:
+Funkcja \texttt{import\_channels} przyjmuje pliki WAV i MP3. Biblioteka SoundFile odczytuje częstotliwość próbkowania $f_{s,0}$ oraz tablicę próbek typu \texttt{float64}, w której każda kolumna odpowiada jednemu kanałowi. Program odrzuca nagranie o długości mniejszej niż dwie próbki i odejmuje od każdej kolumny jej średnią. Do funkcji \texttt{analyze} przekazywane są wszystkie kanały. Ich średnia służy do narysowania przebiegu, odtworzenia nagrania i zapisania wyniku. Ma to znaczenie np. w przypadku sygnałów o przeciwnych fazach, które przy uśrednianiu mogą się wzajemnie znieść.
 
+Analiza korzysta domyślnie z częstotliwości $f_s=22\,050$ Hz. Podczas obniżania częstotliwości program filtruje próbki, aby ograniczyć aliasing. Program mnoży wartości funkcji \emph{sinc} przez współczynniki okna Hamminga i dzieli otrzymane wartości przez ich sumę stwarzając resampling oraz stosując filtr dolnoprzepustowy. Częstotliwość graniczna przekazana do wzoru filtru odpowiada $0{,}45f_s$, nieco poniżej nowej częstotliwości Nyquista. Splot wykonywany jest przez mnożenie widm FFT i odwrócenie transformaty, po odpowiednim dopełnieniu zerami, a z wyniku wycina się centralny fragment długości wejścia. 
+
+Filtrowany przebieg interpoluje się liniowo w położeniach $n f_{s,0}/f_s$ na siatce wejściowej. Liczba próbek po zmianie wynosi $\lfloor L_0 f_s/f_{s,0}\rfloor$ dla $L_0$ próbek wejściowych. Dla zwiększania częstotliwości pozostaje interpolacja, a przy równych częstotliwościach przeliczenie nie jest wykonywane. Usunięcie składowej stałej jest ponawiane na sygnale analitycznym, po czym amplitudę dzieli się przez maksimum bezwzględne, wspólne dla wszystkich kanałów, z zabezpieczeniem przed dzieleniem przez zero. Wynik jest nadal opisany w sekundach od początku pliku, mimo że liczba próbek się zmieniła.
+
+\subsection{Wyznaczanie widma i wykrywanie uderzeń}
+Dla każdego kanału oblicza się zespoloną STFT z oknem Hanna o długości $N=2048$ próbek i kroku $H=256$ próbek. Jeśli $x_c$ oznacza przebieg kanału $c$ po przygotowaniu i przedłużeniu brzegów, a $w[j]$ współczynniki okna, to w notacji z początkiem sygnału w $x_c[0]$:
+\[
+X_c[n,k]=\sum_{j=0}^{N-1}x_c[nH+j-N/2]w[j]
+  e^{-2\pi\mathrm{i}kj/N},\qquad k=0,\ldots,N/2.
+\]
+Ramka $n$ ma środek w chwili $t_n=nH/f_s$. Ujemne indeksy i indeksy za końcem oznaczają próbki dołożone przez odbicie; dzięki temu oś ramek jest liczona od początku nagrania. Domyślne okno obejmuje około 92{,}9 ms, odstęp ramek wynosi około 11{,}6 ms (86{,}1 ramki na sekundę), a odstęp prążków widma wynosi około 10{,}77 Hz. Prążek $k$ odpowiada częstotliwości $kf_s/N$. Przykładowo zdarzenie w ramce $n=760$ ma wstępny czas $760\cdot256/22050\approx8{,}823$ s; to środek ramki, a nie jej lewa krawędź.
+
+Dla banku mel wyznacza się $40+2$ punktów równo odległych w skali mel pomiędzy 30 Hz a częstotliwością Nyquista. Każde trzy następujące po sobie punkty wyznaczają początek, maksimum i koniec filtru trójkątnego. Wagi $W_{bk}$ dyskretyzuje się na prążkach FFT i normalizuje do jednostkowej sumy dla niepustego filtru. Agregacja jest więc średnią ważoną modułów, nie sumą kwadratów:
+\[
+M_b[n]=\sum_k W_{bk}\frac{|X_c[n,k]|}{N/4}.
+\]
+Kwadraty modułów są stosowane niezależnie do oceny, czy w gęstych partiach sygnał pozostaje aktywny i szerokopasmowy.
+Dla amplitudy pasma $M_b[n]$ i jego wykładniczo wygładzonego tła $B_b[n]$ (stała czasowa około 0{,}5 s) stosuje się przekształcenie
+\[
+S_b[n]=\log\!\left(1+\frac{M_b[n]}{B_b[n]+\varepsilon}\right).
+\]
+Kolejne wartości tła oblicza się ze wzoru
+\[
+B_b[n]=(1-\alpha)B_b[n-1]+\alpha M_b[n],
+\]
+gdzie $\alpha=1-\exp(-H/(0{,}5f_s))$, a $B_b[0]=M_b[0]$. Stała $\varepsilon$ jest większą z wartości $10^{-5}$ i $0{,}002$ największej wartości $M_b[n]$ spośród wszystkich ramek i pasm danego kanału. Dodatnie różnice $S_b$ mierzą przyrost widma. Główna cecha widmowa jest średnią dwóch statystyk: średniej wszystkich pasm oraz średniej najsilniejszej ćwiartki pasm. Uwzględnia się również porównania z ramkami odległymi o dwa i trzy kroki oraz jednoczesny wzrost i spadek różnych pasm, typowy dla zmiany rozkładu harmonicznych.
+
+Niezależna cecha typu \emph{SuperFlux} porównuje logarytmicznie skompresowany moduł bieżącego prążka FFT z maksimum w jego sąsiedztwie w poprzedniej ramce. Dopiero potem dodatnie różnice grupuje się w pasma mel. Pozwala to odróżnić część zmian wynikających z przesuwania się istniejących prążków, na przykład przy vibrato, od pojawienia się nowej składowej. W tej ścieżce logarytmicznie przekształca się moduł prążka przez $\log(1+\gamma |X_c[n,k]|/(N/4))$, z $\gamma=100$ domyślnie. Z prążków porównawczych wybiera się pozycje $k-1$, $k$ lub $k+1$ (na brzegu powtarza się skrajną wartość). Po agregacji pasm cecha jest średnią najsilniejszej ćwiartki pasm.
+
+Kolejna cecha mierzy błąd przewidywania zespolonego widma. Przy założeniu kontynuacji ostatniego przyrostu fazy przewidywana faza to $2\phi[n-1,k]-\phi[n-2,k]$, a amplituda ma wartość z poprzedniej ramki. Moduł różnicy między rzeczywistą i przewidywaną wartością zespoloną jest dzielony przez sumę bieżącej i poprzedniej amplitudy z dodatnią stałą zabezpieczającą. Błąd fazowy może być duży także wskutek efektów modulacyjnych, dlatego sam nie wystarcza do wyznaczenia onsetu.
+
+Detektor oblicza również dodatnie przyrosty logarytmu RMS sygnału i jego pierwszej różnicy w oknach około 12 ms. Pierwsza różnica uwydatnia szybkie zmiany przebiegu, przydatne w wykrywaniu ataku kostki. Znormalizowana autokorelacja sygnału w oknie około 45 ms pozwala oszacować częstotliwość podstawową oraz siłę okresowości. Stabilność i zmiana wysokości są wskazówkami pomocniczymi, nie warunkami rozpoznania każdego uderzenia.
+
+Cechy normalizuje się osobno w ruchomym oknie około 0{,}65 s. Dla wartości $u[n]$ wynik ma postać
+\[
+z[n]=\frac{\max(0,u[n]-\operatorname{mediana}(u))}
+           {1{,}4826\,\operatorname{MAD}(u)+\delta},
+\]
+gdzie mediana i MAD (mediana odchyleń bezwzględnych od mediany) dotyczą lokalnego okna, a $\delta>0$ zależy od cechy. Detektor podstawowy zwykle wymaga jednoczesnego wsparcia ze strony SuperFlux i przynajmniej jednej z cech czasowych, fazowych lub tonalnych. Dodatkowe reguły uwzględniają zmianę widma w ciągłym dźwięku i ponowną artykulację stabilnej nuty. Wyniki ogranicza się w ciszy i przy końcu nagrania, gdzie odbicie próbek mogłoby wywołać pozorny atak.
+
+Dla każdej ramki funkcja \texttt{channel\_features} wybiera największą z trzech wartości po normalizacji, tj. przyrostu widma, przyrostu obliczonego dla kilku odstępów i pomnożonego przez $0{,}8$ oraz wyniku SuperFlux. W otoczeniu około 23 ms z każdej strony wymaga wyniku SuperFlux co najmniej $1{,}5$ i wartości co najmniej $2$ dla jednej z pozostałych oznak ataku, tj. zmiany wartości skutecznej sygnału lub jego pierwszej różnicy (z wagą $0{,}85$), błędu przewidywania widma lub zmiany wysokości dźwięku.
+
+Warto zwrócić uwagę na dwa szczególne przypadki. Przy ciągłym dźwięku o słabo zaznaczonej okresowości program dopuszcza mniejszy przyrost SuperFlux, jeżeli równocześnie występują zmiana rozkładu składowych widma i krótki atak. Przy ponownym zagraniu tej samej nuty wysokość może pozostać bez zmian. Program sprawdza wtedy, czy w jednej ramce wzrosły wartości skuteczne zarówno sygnału, jak i jego pierwszej różnicy oraz czy w tej ramce lub w ciągu poprzedzających ją około 58 ms wystąpiła zmiana widma.
+
+\subsection{Wykrywanie ataków w nagraniach przesterowanych}
+W przesterowanym nagraniu gitary rozkład energii i amplituda nie wracają koniecznie do poziomu tła pomiędzy kolejnymi ruchami kostki. Z drugiej strony flanger lub efekt fazowy może zmienić widmo dźwięku, mimo że struna nie została ponownie pobudzona. W celu rozróżnienia tych sytuacji program uwzględnia dodatkowo trzy rodzaje zmian dźwięku.
 \begin{enumerate}
-    \item \emph{pygame}
-    
-        W celu stworzenia interfejsu użytkownika, na którym oparte będzie wizualizowanie rytmu muzycznego i jego analizy, zostanie wykorzystana biblioteka \emph{pygame}. Wybór tej biblioteki oparty jest na jej dostosowaniu pod szybką zmianę stanu wizualizacji ekranowych, która może wpłynąć na jakość wyświetlania odpowiednich uderzeń piosenki;
-
-    \item \emph{numpy}
-    
-        Biblioteka wykorzystana do analizy danych sygnałów dźwiękowych. Na podstawie analizy uderzeń wykonanej za pomocą tej biblioteki będzie wyznaczone tempo utworu, co przyczyni się do pełnego projektu.
-
-    \item \emph{soundfile}
-    
-        Biblioteka wykorzystana wyłącznie do wczytania danych do formatu \verb|np.array|.
-
+    \item \textbf{Zmiana kształtu widma.} Porównuje się średnie logarytmiczne profile pasm mel przed ocenianą ramką i po niej, po odjęciu średniej pasm w każdej ramce. Oddzielny pomiar analizuje znormalizowany wektor pierwiastków z modułów widma w zakresie 65--1800 Hz w dwóch kontekstach, około 25 i 60 ms z każdej strony. W przypadku pasm mel porównuje się po około 35 ms z obu stron i sprawdza, czy przy osłabionej okresowości występuje zgodność kanałów lub przyrost widma. Dla zakresu 65--1800 Hz wymaga się zmiany widocznej w obu skalach, odpowiedniej aktywności sygnału oraz wsparcia w postaci ataku, przyrostu SuperFlux lub zmiany wysokości. Sama zmiana fazy nie stanowi tu potwierdzenia.
+    \item \textbf{Krótki atak kostki.} Osobna STFT używa domyślnie okna 512 próbek (około 23 ms) i kroku około 4 ms. Detektor porównuje średnie logarytmy energii przed zdarzeniem i po nim w pięciu pasmach, z granicami 100, 380, 950, 2100, 4200 i 9000 Hz. Szuka wzrostu występującego w co najmniej dwóch spośród czterech wyższych pasm oraz rozjaśnienia widma. W stereo wymagane jest słabsze potwierdzenie w obu kanałach w okolicy pomiaru, co ogranicza reakcję na efekt występujący tylko w jednym kanale.
+    \item \textbf{Gęste sekwencje słabszych ataków.} W lokalnym oknie około 0{,}3 s program sprawdza, czy energia jest podtrzymana: 15. percentyl energii musi stanowić co najmniej 45\% 85. percentyla. Energia w danej ramce musi przekraczać $0{,}1\%$ maksymalnej energii. Program sprawdza także, czy mediana udziału energii w zakresie 2100--8200 Hz wynosi co najmniej 8{,}5\% oraz czy co najmniej jeden kanał nie jest silnie okresowy (wskaźnik poniżej $0{,}96$). W takim kontekście dla każdego kanału łączy się geometrycznie największą z wartości przyrostu widma, SuperFlux i miary jednoczesnego wzrostu i spadku w różnych pasmach z pobliskim wzrostem RMS lub pierwszej różnicy. Wynik uśrednia się między kanałami, interpoluje na krótką siatkę czasową i porównuje z wynikiem detektora ataku kostki przeskalowanym przez $0{,}88$. Do oceny przechodzi większa z tych dwóch wartości.
 \end{enumerate}
 
+\subsection{Ustalenie chwil wystąpienia uderzeń}
+Funkcja \texttt{candidates} wybiera maksima lokalne w promieniu około 25 ms. Spośród maksimów osiągających zadany próg wybiera w pierwszej kolejności najsilniejsze, pomijając następnie te, które leżą zbyt blisko już wybranych. Odstępy w obrębie jednej obwiedni przelicza się na całkowitą liczbę kroków, zaokrąglając w górę.
+
+\begin{enumerate}
+    \item Dla każdej ramki wybierany jest największy wynik spośród kanałów. Domyślny próg wynosi $2{,}2$, a minimalny odstęp pomiędzy wybranymi maksimami 85 ms. Program szuka następnie największego przyrostu logarytmu RMS od jednej ramki przed maksimum do czterech ramek po nim. Jeżeli jego znormalizowana wartość wynosi co najmniej 4, znacznik przesuwany jest do tej ramki, o ile od sąsiednich znaczników będzie go dzielić ponad 25 ms. Siła uderzenia zachowuje wartość z pierwotnego maksimum.
+    \item Wynik zmiany kształtu widma w pasmach mel mnożony jest przez $2{,}2/1{,}4$. Z tak otrzymanej wartości i wyniku dla zakresu 65--1800 Hz program wybiera większą. Obowiązuje ten sam próg i odstęp co poprzednio. Przed wyborem najsilniejszych maksimów pomija się te, które znalazły się w odległości mniejszej niż 85 ms od już ustalonych chwil uderzeń.
+    \item Dla krótkich ataków kostki próg wynosi $1{,}1\cdot 2{,}2=2{,}42$. Nowy znacznik musi być odległy o co najmniej 95 ms od uderzeń wykrytych w poprzednich etapach. Pomiędzy samymi krótkimi atakami obowiązuje odstęp 85 ms. W najbliższej ramce dłuższego okna wskaźnik okresowości przynajmniej jednego kanału musi być mniejszy od $0{,}97$.
+    \item W opisanych wcześniej gęstych partiach utworu program obniża próg do $0{,}64\cdot 2{,}2=1{,}408$, a odstęp do $0{,}82\cdot 85=69{,}7$ ms. Uwzględnia przy tym wszystkie dotychczasowe znaczniki, łącznie z krótkimi atakami kostki.
+\end{enumerate}
+
+Czasy uderzeń porządkowane są rosnąco wraz z odpowiadającymi im wartościami siły. Odrzucane są czasy równe długości nagrania lub od niej większe. W przypadku krótkich ataków do obwiedni głównej wpisywany jest wynik w najbliższej ramce, natomiast w tablicy czasów pozostaje chwila obliczona dla kroku 88 próbek.
+
+\subsection{Wyznaczanie tempa, pulsu i metrum}
+\subsubsection{Tempo utworu}
+Funkcja \texttt{onset\_envelope} oblicza dodatnie przyrosty wartości $\log(1+100M_b[n])$ w kolejnych pasmach mel. Od ich średniej po pasmach odejmuje średnią ruchomą z około $0{,}5$ s. Ujemne wartości zastępuje zerami, po czym dzieli wynik przez jego odchylenie standardowe powiększone o $10^{-9}$. Otrzymane obwiednie kanałów są uśredniane.
+
+Dla tempa $b$ BPM odstęp pomiędzy kolejnymi punktami pulsu wynosi $\ell=60f_s/(Hb)$ ramek. Funkcja \texttt{estimate\_tempo} oblicza znormalizowaną autokorelację obwiedni po odjęciu jej średniej. Dla kolejnych wartości tempa od 40 do $219{,}9$ BPM, co $0{,}1$ BPM, sumowane są wartości autokorelacji dla opóźnień $\ell$, $2\ell$ i $4\ell$ z wagami odpowiednio $1$, $0{,}5$ i $0{,}25$. Wartości pomiędzy całkowitymi opóźnieniami wyznacza się przez interpolację liniową. Ujemne sumy zastępuje się zerem. Przed wyborem maksimum wynik mnoży się przez
+\[
+\exp\left(-\frac{1}{2}\left(\log_2\frac{b}{120}\right)^2\right).
+\]
+Przy jednakowych dodatnich wynikach większą wagę otrzyma więc tempo bliższe 120 BPM w skali logarytmicznej.
+
+Tempo lokalne oblicza się w oknach o długości 8 s, przesuwanych co 2 s. Jeżeli cała obwiednia mieści się w jednym oknie, otrzymujemy jedną wartość. Przy domyślnych ustawieniach do rozpoczęcia obliczeń wymagane jest co najmniej 87 ramek oraz maksimum obwiedni większe od $10^{-6}$. W przeciwnym wypadku program zwraca tempo równe zeru i pustą tablicę punktów pulsu.
+
+\subsubsection{Puls i początek taktu}
+Funkcja \texttt{track\_beats} wygładza obwiednię oknem Gaussa. Dla każdej ramki rozpatruje poprzedni punkt pulsu w odległości od około połowy do dwukrotności okresu $\ell$ wyznaczonego dla tempa całego utworu. Od wyniku poprzedzającego ciągu odejmuje $100\ln^2(d/\ell)$, gdzie $d$ jest odległością w ramkach. Jeżeli najlepszy z otrzymanych wyników jest dodatni, dodaje go do wartości wygładzonej obwiedni i zapamiętuje poprzednika. W przeciwnym wypadku rozpoczyna nowy ciąg. Począwszy od najlepiej ocenionej ramki w ostatnim okresie program odtwarza ciąg wstecz, po czym może pominąć słabo zaznaczone punkty na jego krańcach.
+
+Do określenia metrum spośród $3/4$ i $4/4$ potrzebnych jest co najmniej dziewięć punktów pulsu. W otoczeniu około 40 ms z każdej strony punktu program szuka osobno maksimum obwiedni i maksimum średniego przyrostu w pasmach o częstotliwościach środkowych poniżej 200 Hz. Dla obu ciągów po standaryzacji porównuje się akcenty odległe o $m$ i $2m$ miar, gdzie $m$ wynosi 3 lub 4. Druga z tych odległości ma dwukrotnie mniejszą wagę. O wyborze metrum decyduje większa ze średnich ocen. Różnicę ocen program zapisuje jako \texttt{confidence}. Za początek taktu przyjmuje tę pozycję w cyklu, dla której średnia suma obu znormalizowanych cech jest największa.
+
+\subsubsection{Rozmieszczenie uderzeń w takcie}
+Dopiero po ustaleniu pulsu program porównuje z nim czasy wykrytych uderzeń. Jeżeli wyznaczono co najmniej trzy punkty pulsu, funkcja \texttt{rhythm\_features} zlicza onsety leżące pomiędzy kolejnymi punktami. Dla co najmniej ośmiu takich uderzeń dzieli miarę na 24 części i sumuje siły uderzeń przypadających na każdą z nich. Na podstawie udziału uderzeń w okolicach $1/3$ i $2/3$, $1/4$ i $3/4$ oraz połowy miary rozróżnia podział triolowy, szesnastkowy i ósemkowy lub ćwierćnutowy.
+
+Dla co najmniej ośmiu uderzeń o położeniu $0{,}4\leq p<0{,}72$ wyznaczana jest mediana $p_0$ tych położeń i stosunek $p_0/(1-p_0)$ opisujący swing. Do obliczenia średniej i odchylenia standardowego przesunięć czasowych w milisekundach wybierane są uderzenia oddalone od najbliższej wielokrotności $1/4$ miary o mniej niż $0{,}1$ miary. Tych uderzeń również musi być co najmniej osiem.
+
+Jeżeli określono metrum, funkcja \texttt{bar\_profile} sumuje siły uderzeń przypadających na odpowiadające sobie miejsca kolejnych taktów, przyjmując cztery pozycje na miarę. Po podzieleniu przez największą z otrzymanych sum z niewielką poprawką zabezpieczającą przed dzieleniem przez zero otrzymujemy profil taktu o 12 lub 16 pozycjach. Wyniki te są dostępne w słowniku zwracanym przez funkcję \texttt{analyze}. W oknie aplikacji wyświetlane są nazwa pliku, tempo całego utworu, metrum oraz liczba uderzeń i liczba punktów pulsu.
+
+\subsection{Od listy czasów do wizualizacji, odtwarzania i eksportu}
+Głównym wynikiem dla interfejsu są tablice \texttt{onsets} i \texttt{onset\_strength}: czas w sekundach od początku pliku oraz odpowiadający mu bezwymiarowy wynik detekcji. Po zakończeniu zadania wątek roboczy przekazuje do GUI próbki, wejściową częstotliwość i wyniki analizy. Dopiero pętla GUI tworzy obiekt \texttt{Doc}, ustawia widok na całe nagranie i odświeża pola informacyjne. Detektor nie jest uruchamiany ponownie przy powiększeniu wykresu ani podczas odtwarzania.
+
+\paragraph{Położenie znacznika na ekranie.}
+Dla widocznego przedziału $[v_0,v_1]$ i szerokości obszaru wykresu $W$ pikselowa współrzędna znacznika o czasie $t$ wynosi
+\[
+x(t)=x_{\mathrm{lewy}}+W\frac{t-v_0}{v_1-v_0}.
+\]
+Zakres widocznych zdarzeń znajduje się wyszukiwaniem binarnym, więc powiększenie zmienia jedynie fragment i skalę osi. Siłę detekcji dzieli się przez jej 90. percentyl i ogranicza do przedziału $[0{,}4;1]$ na potrzeby prezentacji. Waga wpływa na wielkość znacznika, a przy gęstych zdarzeniach wielkość jest dodatkowo ograniczana na podstawie odstępu na ekranie. Oś czasu nie stanowi partytury: wysokość znacznika nie koduje wysokości nuty.
+
+\paragraph{Błysk przy odtwarzaniu.}
+Odtwarzacz liczy pozycję jako pozycję startową plus czas, jaki upłynął według zegara monotonicznego. GUI odejmuje od niej osobną poprawkę synchronizacji (domyślnie 20 ms), a następnie ustala, które znaczniki zostały przekroczone od ostatniego odświeżenia. Gdy w jednej klatce interfejsu przekroczono kilka znaczników, błysk przyjmuje największą z ich wag. Efekt zanika wykładniczo ze stałą czasową około 90 ms. Poprawka synchronizacji i częstotliwość odświeżania nie zmieniają zapisanych czasów onsetu.
+
+
+Klawiszem \texttt{B} można przełączyć kontrolkę z uderzeń na puls. Wówczas pierwsza miara taktu ma wagę $1$, a pozostałe $0{,}6$. Przy nieustalonym metrum wszystkie mają wagę $0{,}6$. Klawiszami \texttt{[} i \texttt{]} zmienia się poprawkę synchronizacji co 10 ms w zakresie od $-200$ do $300$ ms. Zmiana trybu kontrolki nie wpływa na kropki pod wykresem ani na zawartość zapisywanego pliku.
+
+\paragraph{Zapis kliknięć.}
+Przy zapisie onset o czasie $t$ oznacza próbkę o indeksie $\lfloor t f_{s,0}\rfloor$ na oryginalnej siatce próbkowania, a nie na siatce analitycznej 22\,050 Hz. W tym miejscu dodawany jest dźwięk kliknięcia, przemnożony przez znormalizowaną wagę. Część kliknięcia wystającą poza koniec pliku odrzuca się. Próbki wynikowe ogranicza się do $[-1,1]$ i przelicza na 16-bitowy PCM w pliku WAV mono.
+
+Funkcja \texttt{render\_output} nakłada kliknięcia na monofoniczny przebieg utworu. Po normalizacji amplitudę nagrania mnoży się przez $0{,}7$, a amplitudę kliknięcia przez $0{,}6$ i wagę uderzenia. Domyślnym dźwiękiem jest \emph{Ding}. W menu \emph{Edit tick sound} można odsłuchać i wybrać również \emph{Plate}, \emph{Pot} lub \emph{Synth}. Przy pierwszym zapisie poleceniem \emph{Save output} do nazwy utworu bez rozszerzenia dopisywane jest \texttt{\_ticks.wav}. Polecenie \emph{Save output as} pozwala wybrać nazwę i miejsce zapisu.
+
+\subsection{Modularny podział programu}
+\label{sec:moduly}
+
+
+\subsubsection{Drzewo projektu}
+Poniżej pokazano katalogi istotne dla aplikacji i sprawozdania. Pominięto poszczególne nagrania, pliki generowane przy kompilacji LaTeX-a i pamięć podręczną Pythona.
+\begin{verbatim}
+tem26/
+|-- src/
+|   |-- main.py
+|   |-- requirements.txt
+|   `-- modules/
+|       |-- gui.py
+|       |-- inout.py
+|       |-- analysis.py
+|       |-- fourier.py
+|       |-- onsets.py
+|       |-- detection.py
+|       `-- measures.py
+|-- media/
+|-- docs/
+    |-- konspekt/
+    `-- sprawozdanie/
+        |-- sprawozdanie.tex
+        |-- phts/
+        `-- puml/
+ 
+\end{verbatim}
+W katalogu \texttt{src} znajduje się kod programu, w katalogu \texttt{media} przykładowe nagrania, a w \texttt{docs} konspekt i sprawozdanie wraz z materiałami do niego.
+
+\subsubsection{Moduły i przekazywane dane}
+\begin{itemize}
+    \item \texttt{main.py} uruchamia aplikację, wywołując funkcję \texttt{run} z modułu \texttt{gui.py}.
+    \item \texttt{gui.py} odpowiada za wybór pliku, zlecenie analizy, wyświetlenie jej wyniku i obsługę odtwarzacza. W tym module powstaje również przebieg dźwiękowy zapisywany przez użytkownika.
+    \item \texttt{inout.py} zawiera funkcje odczytu nagrania, zmiany częstotliwości próbkowania i zapisu WAV. 
+    \item \texttt{analysis.py} zawiera funkcję \texttt{analyze}, która przygotowuje próbki i łączy wyniki obliczeń dla kolejnych kanałów. Zwraca m.in. czasy i siły uderzeń, czasy punktów pulsu, tempo i metrum. Osobna funkcja \texttt{render\_clicks} umożliwia nałożenie kliknięć w punktach pulsu na sygnał po zmianie częstotliwości próbkowania. Zapis z poziomu okna aplikacji korzysta z opisanej wcześniej funkcji \texttt{render\_output}.
+    \item \texttt{fourier.py} zawiera funkcje przeliczające częstotliwości na skalę mel i odwrotnie oraz tworzące bank filtrów. Funkcja \texttt{stft} zwraca moduły widma lub, dla \texttt{complex\_output=True}, jego wartości zespolone.
+    \item \texttt{onsets.py} wyznacza obwiednię przyrostu widma i punkty pulsu. Znajdujące się w nim funkcje \texttt{pick\_peaks} i \texttt{refine\_onsets} nie są wywoływane w trakcie analizy utworu przez aplikację.
+    \item \texttt{detection.py} oblicza cechy sygnału, na podstawie których wyznaczane są obwiednie detekcji. Zawarta w nim funkcja \texttt{candidates} zwraca numery ramek odpowiadające wybranym maksimom.
+    \item \texttt{measures.py} służy do określenia tempa, metrum i położenia pierwszej miary taktu. Po zestawieniu czasów uderzeń z punktami pulsu wyznacza również podział miary, swing, przesunięcia czasowe i profil taktu.
+\end{itemize}
+
+\subsubsection{Prześledzenie jednego zdarzenia od wejścia do wyniku}
+Na wejściu plik WAV zawiera ciąg próbek i informację o ich częstotliwości. Przykładowo dla 48\,000 Hz próbka o indeksie 438\,000 leży w chwili $438\,000/48\,000=9{,}125$ s. Po przeliczeniu na 22\,050 Hz jej okolica przypada około próbki 201\,206 nowej tablicy. Czas względem początku nagrania jest ten sam, ale indeks próbki się zmienia. Zaokrąglenie indeksu do całej próbki nie oznacza jeszcze detekcji ataku.
+
+Na podstawowej siatce ta okolica przypada między ramkami, których środki są oddalone o około 11{,}6 ms. W torze szybkich ataków krok ma 88 próbek ($\operatorname{round}(0{,}004\cdot22050)$). Jeżeli program uzna maksimum ramki 2286 tej siatki za onset, oblicza
+\[
+t_{2286}=\frac{2286\cdot88}{22050}\approx9{,}1233\;\mathrm{s}.
+\]
+Do wyniku trafia ten czas wraz z siłą wykrytego uderzenia. Przypisanie mu najbliższej ramki obwiedni głównej nie zmienia chwili zapisanej w tablicy \texttt{onsets}.
+
+Od tego momentu biegną trzy niezależne operacje. Przy rysowaniu czas przelicza się na piksel względem początku widocznego przedziału. W trybie uderzeń kontrolka reaguje, gdy pozycja odtwarzacza po uwzględnieniu poprawki synchronizacji przekroczy zapisany czas. Przy eksporcie w częstotliwości wejściowej 48\,000 Hz wyznacza się indeks przez $\lfloor 48\,000t_{2286}\rfloor=437\,916$ i dodaje tam kliknięcie. Żadna z tych operacji nie wraca do detektora ani nie zmienia wykrytego czasu.
+
+\section{Ograniczenia metody}
+\subsection{Jednostrumieniowość}
+Aplikacja analizuje jeden strumień zdarzeń muzycznych, chociaż plik może zawierać więcej niż jeden kanał audio. Nie rozdziela instrumentów: w miksie znacznik może odpowiadać dominującemu atakowi dowolnego źródła, a równoczesne ataki mogą stać się jednym zdarzeniem. Cichszy instrument również może wygenerować znacznik, zwłaszcza w przerwie głośniejszego. Zalecenie używania izolowanego instrumentu ogranicza tę niejednoznaczność.
+
+\subsection{Rozdzielczość detekcji i interpretacja tempa}
+Odstęp około 4 ms pomiędzy kolejnymi krótkimi ramkami określa, jak często program oblicza widmo. Nie oznacza to, że dwa uderzenia występujące w takim odstępie zostaną rozpoznane osobno. Na wynik wpływają również czas trwania okna, przebieg ataku oraz minimalne odstępy przyjęte przy wyborze maksimów.
+
+W utworze o zmiennym tempie wyświetlana wartość BPM odpowiada okresowości najwyżej ocenionej dla całego utworu. Przy wyraźnym podziale miary konkurencyjne wyniki można otrzymać np. dla 50 i 100 BPM. Podobnie wybór pomiędzy $3/4$ a $4/4$ nie pozwala stwierdzić, czy utwór napisany jest w innym metrum. Przy dostatecznej liczbie punktów pulsu program wybierze jedną z tych dwóch możliwości nawet w przypadku braku regularnego akcentu.
+
 \section{Testy funkcjonalne}
-Planowane testy aplikacji polegają na ręcznym sprawdzeniu oraz udokumentowaniu działania końcowej aplikacji. Pojedynczy test zakłada wykorzystanie istniejącego lub autorskiego pliku dźwiękowego o znanym rytmie, wygenerowanie rytmu za pomocą aplikacji oraz porównanie wyniku z oryginałem. 
+\subsection{Próba z sygnałem o znanych chwilach rozpoczęcia dźwięków}
+W celu porównania wykrytych uderzeń z punktami pulsu przygotowano dziesięciosekundowy sygnał o częstotliwości próbkowania $44\,100$ Hz. Począwszy od $0{,}5$ s, co pół sekundy aż do $9{,}5$ s włącznie, umieszczono w nim dźwięk trwający $0{,}1$ s. Przebieg pojedynczego dźwięku miał postać
+\[
+x(t)=\sin(2\pi\cdot 440t)\,e^{-50t},\qquad 0\leq t<0{,}1\ \mathrm{s},
+\]
+gdzie $t$ liczony jest od początku tego dźwięku. Pozostałe próbki miały wartość zero. Tak przygotowaną tablicę przekazano bezpośrednio do funkcji \texttt{analyze} z domyślnymi parametrami.
+
+Dla 19 dźwięków otrzymano 19 punktów pulsu i tempo $120{,}2$ BPM przy zadanym tempie 120 BPM. Program zaznaczył jednak 34 onsety. W odległości do 20 ms od każdego z zadanych początków znalazł się znacznik. Pozostałych 15 znaczników było nadmiarowych. Przykładowo, dla pierwszego dźwięku otrzymano znaczniki w chwilach około $0{,}499$ s i $0{,}592$ s. Drugi z nich przypadł jeszcze w trakcie wybrzmiewania tego samego dźwięku.
+
+Próbę powtórzono dla dwóch kanałów, umieszczając w drugim kanale ten sam sygnał ze zmienionym znakiem. Mimo iż średnia obu kanałów w każdej chwili wynosiła zero, ponownie otrzymano 34 onsety i 19 punktów pulsu. Dla porównania, po przekazaniu do analizy samych zer nie otrzymano żadnego uderzenia ani punktu pulsu, a metrum pozostało nieokreślone.
+
+\subsection{Próby z nagraniami instrumentów}
+W celu potwierzenia działania programu na nie-syntetycznych danych, wykorzystano nagrania dźwiękowe trzech instrumentów:
+\begin{enumerate}
+    \item perkusji;
+    \item trąbki;
+    \item gitary.
+\end{enumerate}
+
+W czasie odsłuchu notowano i porównywano położenie kropek oraz momenty świecenia na ekranie względem rytmu słyszanego oraz dostępnego w postaci notacji muzycznej. W przypadku prostych nagrań trąbki i perkusji - odwzorowanie było dokładne. Wynika to, oczywiście, z prostoty wykrycia dźwięku - na nim, nie było wielu nakładających się dźwięków. W związku z tym przeprowadzono również testy na gitarze elektrycznej, wyciętej z kilku popularnych utworów.
+
+W trakcie tworzenia programu, przed implementacją obsługi gęstych sekwencji słabszych ataków, w nagraniach gitarowych często brakowało wielu uderzeń typu "riff" gitarowy - 'skondensowanych' we względnie krótkim przedziale czasowym i cięzko wykrywalnych z uwagi na małą różnicę energii dźwięku.
+W dalszych testach, fragmenty partii gitarowej utworów uzyskały odpowienią liczbę uderzeń oczekiwaną według zapisu nutowego lecz, w niektórych przypadkach, wygenerowały trochę więcej uderzeń przez efekty typu flanger czy phaser. 
+
+
+\subsection{Ocena zgodności wyników}
+Funkcja \texttt{f\_measure} rozpatruje kolejno podane czasy odniesienia. Do każdego z nich dopasowuje najbliższy wolny znacznik w granicach przyjętej tolerancji, domyślnie $\pm70$ ms. Oznaczając liczbę dopasowanych uderzeń przez $TP$, nadmiarowych znaczników przez $FP$, a pominiętych uderzeń przez $FN$, otrzymujemy precyzję $P$, czułość $R$ i ich średnią harmoniczną $F_1$
+\[
+P=\frac{TP}{TP+FP},\qquad R=\frac{TP}{TP+FN},\qquad F_1=\frac{2PR}{P+R}.
+\]
+W przypadku braku dopasowań funkcja zwraca zero. W opisanej próbie z 19 dźwiękami przy tolerancji $\pm20$ ms otrzymujemy $P=19/34$, $R=1$ oraz $F_1=38/53\approx 0{,}717$. Tolerancja określa, które znaczniki uznajemy za poprawne. Dokładność czasową można ocenić osobno, porównując chwile wystąpienia dopasowanych uderzeń.
+
+Funkcja \texttt{tempo\_acc} sprawdza, czy błąd względny tempa nie przekracza $4\%$. Drugie, mniej rygorystyczne kryterium dopuszcza również tempo dwukrotnie lub trzykrotnie większe bądź mniejsze od zadanego, z taką samą tolerancją względną.
+
+\section{Dalsze doskonalenie detekcji uderzeń gitary przesterowanej}
+
+\subsection{Cel i kryterium poprawy}
+Ostatecznym celem detektora jest odróżnienie rzeczywistego początku artykulacji od zmiany, która nastąpiła już po pobudzeniu struny. Detektor w aktualnym stanie potrafi to robić dla prostych i średniozaawansowanych, pojedynczych instrumentów, lecz powinien rozpoznawać również kolejne ruchy kostki na tej samej nucie oraz krótkie, tłumione uderzenia między akordami. Za nowy onset nie należy natomiast automatycznie uznawać wybrzmiewania akordu, końca tłumienia, echa ani zmiany widma wywołanej przez flanger, phaser lub zmianę wzmocnienia. Kilka strun wprawionych w ruch jednym machnięciem kostki można traktować jako jedno uderzenie, a nie kilka niezależnych detekcji.
+
+Idealny wynik przy ustalonej tolerancji czasowej oznacza \emph{jednocześnie} brak fałszywych trafień ($FP=0$), brak pominięć ($FN=0$) i zachowanie dopasowania jeden do jednego. Wyłączenie wszystkich detekcji daje $FP=0$, lecz nie spełnia tego celu. Silne obcięcie amplitudy może zatrzeć ślad lekkiego ponownego pobudzenia; z samego przetworzonego nagrania nie zawsze da się wtedy jednoznacznie odróżnić rzeczywisty atak od zmiany efektu. Brak błędów w określonym zbiorze testowym jest możliwym wynikiem pomiaru, nie gwarancją dla każdego przyszłego pliku.
+
+\subsection{Zmiany w detektorze}
+\begin{enumerate}
+    \item \textbf{Rozdzielić zgłaszanie kandydatów od ich zatwierdzania.} Obecną ścieżkę gęstych ataków można pozostawić jako generator kandydatów o wysokiej czułości. Dla każdej kandydatury drugi etap porównywałby krótki przyrost w kilku pasmach, impuls w pierwszej różnicy próbek i zmianę widma względem lokalnego tła. Nie należałoby wymagać wzrostu całkowitej amplitudy ani zmiany wysokości przy każdym trafieniu. Kandydat poparty wyłącznie powolną zmianą fazy lub pojedynczym pikiem w jednym paśmie nie powinien automatycznie trafić na listę zatwierdzonych onsetów.
+    \item \textbf{Rozróżnić typowe przyczyny fałszywych trafień, zwłaszcza przy efektach dźwiękowych.} W przypadku modulacji należy sprawdzać, czy zmiana pojawia się szybko i lokalnie, czy przeciwnie - podobne zmiany narastają już przed kandydatem i powracają bez nowego impulsu. W przypadku echa można porównywać profil kandydata z wcześniejszym silnym atakiem i sprawdzać, czy pojawia się nowa składowa charakterystyczna dla ataku. Samo opóźnienie zgodne z echem nie wystarcza do odrzucenia zdarzenia, ponieważ gitarzysta może wykonać w tym miejscu prawdziwe powtórzenie. W stereo pomocna jest zgodność czasowa wskazówek; brak silnego piku w drugim kanale nie powinien jednak wykluczać poprawnego, silnie panoramowanego ataku.
+\end{enumerate}
 
 \end{document}
